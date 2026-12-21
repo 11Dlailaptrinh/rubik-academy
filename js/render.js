@@ -228,7 +228,8 @@
     const gap = N === 3 ? 2 : N === 4 ? 1.6 : 1.3, t = 8, g = 2, gw = 3 * 19 + 2 * 2, s = (gw - (N - 1) * gap) / N;
     const margin = 4, gx = margin + t + g, gy = gx, total = gw + 2 * (margin + t + g);
     const OFF = opts && opts.print ? '#b9bec7' : '#3b4152';
-    const colorOf = st => mode === 'oll' ? (st.c === 'U' ? '#ffd500' : OFF)
+    const colorOf = st => mode === 'cmll' && (!st.p[0] || !st.p[2]) ? OFF
+      : mode === 'oll' ? (st.c === 'U' ? '#ffd500' : OFF)
       : mode === 'f2l' ? (pairOf(opts && opts.slot, N)(st) ? C.FACE_COLORS[st.c] : (opts && opts.print ? LIGHT[st.c] : MUTED[st.c])) : C.FACE_COLORS[st.c];
     let out = `<svg viewBox="0 0 ${total} ${total}" xmlns="http://www.w3.org/2000/svg" role="img">`;
     const rect = (x, y, w, h, col) => out += `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="2.5" fill="${col}"/>`;

@@ -394,21 +394,112 @@
       ${cards.slice(0,3).join('')}<h2>Mở rộng</h2>${cards.slice(3).join('')}`;
   }
 
+  const rouxSets = window.RouxCases(C, window.ZBLLData);
+  for (const list of Object.values(rouxSets)) for (const it of list) ITEM_MAP.set(it.key,{it,list});
+  const rouxGuide = {
+    fb: ['FB','Dựng khối trái','Ghép 1 cạnh đáy và 2 cặp góc–cạnh thành khối 1×2×3.',[
+      ['Tìm cạnh trắng–đỏ','Đặt tâm đỏ bên trái. Tìm cạnh trắng–đỏ, bỏ qua các góc. Nếu cạnh ở tầng trên với trắng hướng lên, căn U cho nó ở UL rồi xoay L2. Nếu trắng quay ngang, đưa cạnh về UF hoặc UB rồi dùng M hoặc M′ để đổi hướng.'],
+      ['Ghép cặp sau','Tìm góc trắng–đỏ–xanh dương và cạnh đỏ–xanh dương. Hãy hình dung chúng nằm sát nhau với hai ô đỏ cùng hướng. Mở rãnh sau bằng L, dùng U để đưa cặp vào đường xoay, trả L′. Nếu cặp ghép ngược, tách bằng một lần mở rãnh, xoay U rồi đóng lại.'],
+      ['Chèn cặp trước','Tìm góc trắng–đỏ–xanh lá và cạnh đỏ–xanh lá. Nếu cạnh bị kẹt ở DF hoặc DB, dùng M để đưa lên trên. Thử cụm L′ U′ L trên thẻ đầu tiên của nhóm cặp trước. Khi đóng rãnh, kiểm tra cạnh đáy đã trở về DL.'],
+      ['Tự kiểm tra','Hai hàng dưới bên trái phải có sáu ô đỏ. Mặt trước có hai ô xanh lá liền nhau ở cột trái, phía sau là xanh dương, dưới đáy là ba ô trắng. Nếu mặt đỏ đúng nhưng phía sau sai, kiểm tra xem có ghép nhầm hai góc trắng hay không.']
+    ]],
+    sb: ['SB','Dựng khối phải','Giữ nguyên khối trái và tận dụng lát giữa còn tự do.',[
+      ['Bảo vệ khối trái','Giữ đỏ ở trái. Thử U, R và M rồi đảo ngược từng nước. Cả ba đều để nguyên sáu mảnh của khối trái. Tránh xoay riêng F, B hoặc D khi chưa có cách trả khối.'],
+      ['Đặt cạnh trắng–cam','Đưa cạnh trắng–cam về DR. Nếu cạnh ở UB và trắng hướng lên, dùng U để căn sang UR theo góc nhìn từ trên rồi R2. Khi cạnh ở dưới lát giữa, dùng M hoặc M′ để đưa lên trước.'],
+      ['Chèn từng cặp','Ghép trắng–cam–xanh dương với cam–xanh dương ở sau bằng cụm R′ U R hoặc R′ U′ R. Tiếp theo, tìm cặp xanh lá ở trước. R U R′ mở và đóng rãnh trước mà không làm hỏng cặp sau khi thực hiện xong.'],
+      ['Đọc trước khi xoay','Tạm dừng sau mỗi cụm ba nước và tìm mảnh tiếp theo. Nếu tâm trên bị đổi màu do M, hãy dựa vào tâm đỏ, cam và hai khối để xác định hướng. Hai cột bên của mặt trước phải đúng màu, cột giữa còn tự do.']
+    ]],
+    cmll: ['CMLL','Giải bốn góc trên','Nhận dạng theo hướng ô vàng, rồi so màu hai góc trên từng mặt bên.',[
+      ['Chọn nhóm theo số góc vàng trên U','4 góc là O. Với 2 góc, nếu chúng nằm chéo thì chọn L. Nếu đứng cạnh nhau, hai ô vàng còn lại cùng nhìn về một mặt là U, nhìn về hai phía đối diện là T. Với 0 góc, hai cặp vàng đối diện là H, một cặp và hai ô rời là Pi.'],
+      ['Phân biệt Sune và Anti-Sune','Khi chỉ một góc vàng ngửa lên, căn góc đó về trước trái. Nhìn góc trước phải. Nếu vàng hướng về trước thì chọn Sune, nếu vàng quay sang phải thì chọn Anti-Sune.'],
+      ['Đọc sơ đồ từ trên','Cạnh dưới hình là mặt trước. Các ô xám không cần xét. Đọc hướng vàng theo thứ tự trước trái, trước phải, sau phải, sau trái. So các cặp màu trùng nhau, đối nhau hoặc kề nhau trên bốn mặt bên. Có thể xoay U để khớp hình.'],
+      ['Cách học hai lượt','Lúc đầu, chọn một thẻ cho mỗi hình vàng để làm vàng cả bốn góc. Sau đó dùng nhóm O. Nếu có một cặp góc cùng màu trên một mặt bên, đặt cặp đó bên trái và thử O 1. Nếu không có cặp nào, dùng O 2. Căn U cuối cùng. Khi đã quen, nhận dạng cả màu bên để giải trong một lượt.'],
+      ['Từ 2 lượt đến 42 trường hợp','Bộ này dùng hai hoán vị góc và 40 công thức COLL có thể dùng cho CMLL. Chúng giữ hai khối. Trên khối thật, các cạnh có thể khác hình. Chỉ chuyển sang LSE khi hai góc mỗi bên khớp màu với nhau và với khối dưới sau khi căn U.']
+    ]],
+    lse: ['LSE','Sáu cạnh cuối','Dùng U và M để giải sáu cạnh cùng các tâm còn lại.',[
+      ['4a · Đếm cạnh sai hướng','Kiểm tra UF, UL, UB, UR ở trên và DF, DB ở dưới. Một cạnh sai khi ô trắng hoặc vàng quay ngang. Số cạnh sai chỉ có thể là 0, 2, 4 hoặc 6. Ví dụ, nếu UF, UB, DF và DB đều sai, một nước M sẽ đổi hướng cả bốn.'],
+      ['Đọc thẻ EO','Chọn nhóm theo số cạnh sai rồi tìm đúng các vị trí ghi trên thẻ. U đổi vị trí bốn cạnh trên. M hoặc M′ đổi hướng bốn cạnh trong lát giữa, M2 giữ hướng. Sau khi giải hướng cạnh, căn U sao cho bốn góc khớp hai khối.'],
+      ['4b · Đưa hai cạnh bên về chỗ','Tìm vàng–đỏ và vàng–cam. Tên thẻ cho biết vị trí hiện tại của cạnh cần về UL và UR. Nếu cả hai đã đúng, bỏ qua bước này. M2 chuyển hai cạnh trên xuống dưới và ngược lại. Cụm M U2 M′ đổi vị trí một số cạnh nhưng khôi phục hướng của chúng.'],
+      ['4c · Đọc bốn cạnh cuối','Giữ nguyên hướng cầm, kiểm tra tâm trên vàng hay trắng. Đọc lần lượt UF, UB, DF, DB và gọi tên đích của từng cạnh theo hai màu. Vàng–xanh lá về UF, vàng–xanh dương về UB, trắng–xanh lá về DF, trắng–xanh dương về DB. Ghép dãy đích với tiêu đề thẻ.'],
+      ['Ví dụ và lỗi thường gặp','Nếu tâm trên trắng và thứ tự đích là DB DF UB UF, dùng M2. Nếu còn hai cạnh bên sai sau 4c, quay lại 4b và kiểm tra góc đã căn chưa. Các thẻ 4a và 4b chỉ đảm bảo mục tiêu của bước đang học khi áp dụng cho khối khác.']
+    ]]
+  };
   function renderRoux() {
-    const steps = [
-      ['FB · Khối trái', "L' U' L", 'Đặt cạnh trắng–đỏ xuống dưới bên trái. Ghép hai cặp góc–cạnh ở trước và sau để tạo khối 1×2×3. Ví dụ này chèn cặp trước bên trái.'],
-      ['SB · Khối phải', "R U R'", 'Giữ khối trái, dựng khối đối diện quanh cạnh trắng–cam. Dùng U, R và M để đưa các mảnh về bên phải. Thử chèn cặp cuối.'],
-      ['CMLL · Bốn góc trên', "R U R' U R U2 R'", 'Đưa bốn góc về đúng vị trí và hướng, giữ hai khối bên dưới. Đây là trường hợp Sune. Tạm bỏ qua sáu cạnh còn lại.'],
-      ['LSE · Sáu cạnh cuối', "M2 U M2 U2 M2 U M2", 'Định hướng sáu cạnh, đưa hai cạnh trên trái và trên phải về đúng chỗ, rồi giải bốn cạnh giữa. Ví dụ này đổi hai cặp cạnh đối diện. M xoay lớp giữa cùng chiều L.']
-    ];
-    view.innerHTML = `<h1>Roux</h1><p class="lead">Giữ vàng ở trên, xanh lá ở trước. Mỗi bài là một tình huống độc lập. Bấm vào bài để xem từng nước xoay.</p><div id="roux-list"></div><a class="btn" href="#/smart">📡 Smart Cube</a>`;
-    const list = steps.map(([title,alg,desc],i) => ({key:'roux-'+i, kind:'basic', title, alg, play:alg, desc, state:C.caseState(alg), tags:['Roux'], group:'Roux', gc:'#27c586'}));
-    list.forEach(it => {
-      const row = el(`<button class="method-row"><canvas></canvas><span><b>${it.title}</b><br>${it.desc}<br><code>${it.alg}</code></span></button>`);
-      $('#roux-list').appendChild(row);
-      R.renderCubeThumb(row.querySelector('canvas'),it.state,110,100);
-      row.onclick = () => openDetail(it,list);
-    });
+    const keys=Object.keys(rouxGuide), k=keys.includes(routeQuery)?routeQuery:null;
+    const score=list=>list.filter(it=>learned.has(it.key)).length;
+    const head='<h1>Roux</h1><p class="lead">Vàng trên · Xanh lá trước · Đỏ trái · Cam phải</p>';
+    const legend='<details class="box rx-guide"><summary>Ký hiệu và cách cầm khối</summary><p>U trên, D dưới, L trái, R phải, F trước, B sau. UF là cạnh trên–trước, DLF là góc dưới–trái–trước. M là lát giữa L và R, xoay cùng chiều L, đưa tâm trên về trước. Dấu ′ đảo chiều, số 2 là nửa vòng. Luôn giữ hướng khối theo hai mặt bên dù tâm giữa di chuyển.</p><a class="btn sm" href="#/notation">Xem ký hiệu</a></details>';
+    if(!k){
+      const all=keys.flatMap(id=>rouxSets[id]);
+      view.innerHTML=head+'<div class="sec-h"><h2>Lộ trình 4 bước</h2><span class="pill" id="rx-total"></span></div><div id="rx-path"></div>'+legend+
+        '<h2>Giải mẫu từ đầu đến cuối</h2><div class="box rx-guide"><p>Từ khối đã giải, xáo một lần bằng dãy dưới đây. Mở bước 1 và bấm “Sau” để tiếp tục trên cùng tình huống. Hãy thử đoán vị trí mảnh tiếp theo trước khi chạy.</p><code>'+rouxSets.demo[0].setup+'</code><div class="toolbar" id="rx-demo"></div></div>';
+      function refresh(){
+        $('#rx-total').textContent=score(all)+'/'+all.length+' đã thuộc';
+        $('#rx-path').innerHTML=keys.map((id,i)=>{
+          const [short,title,note]=rouxGuide[id],list=rouxSets[id],n=score(list);
+          return `<a class="method-row" href="#/roux?${id}"><b>${i+1} · ${short}</b><span><b>${title}</b><br>${note}</span><small>${n}/${list.length}</small><progress value="${n}" max="${list.length}"></progress></a>`;
+        }).join('');
+      }
+      refresh();
+      rouxSets.demo.forEach((it,i)=>{
+        const b=el(`<button class="btn sm">${i+1}. ${it.title}</button>`);
+        b.onclick=()=>openDetail(it,rouxSets.demo);
+        $('#rx-demo').appendChild(b);
+      });
+      return;
+    }
+    const [short,title,note,lessons]=rouxGuide[k], list=rouxSets[k];
+    const groups=[...new Set(list.map(it=>it.group))];
+    view.innerHTML=`<div class="toolbar"><a class="btn sm" href="#/roux">← Roux</a>${keys.map(id=>`<a class="btn sm ${id===k?'pri':''}" href="#/roux?${id}">${rouxGuide[id][0]}</a>`).join('')}</div>
+      <div class="sec-h"><h1>${short} · ${title}</h1><span class="pill" id="rx-score"></span></div><p class="lead">${note}</p>
+      <div class="box rx-guide">${lessons.map(([t,p],i)=>`<details ${i===0?'open':''}><summary>${i+1}. ${t}</summary><p>${p}</p></details>`).join('')}</div>${legend}
+      <h2>Luyện nhận dạng</h2><p class="lead">Chọn thẻ để xem cách nhận dạng, công thức đảo và mô phỏng từng nước. ${k==='fb'||k==='sb'?'Các thẻ là bài tập độc lập. Những mảnh ngoài mục tiêu có thể khác trên khối của bạn.':''}</p>
+      <div class="toolbar"><input type="search" id="rx-q" placeholder="Tìm tên, vị trí, công thức…" aria-label="Tìm bài Roux"><button class="btn sm" id="rx-new">Chưa thuộc</button><button class="btn sm" id="rx-hide">Ẩn công thức</button><button class="btn sm" id="rx-random">Ôn ngẫu nhiên</button></div>
+      <div class="toolbar" id="rx-groups"></div><div id="rx-results"></div>`;
+    let group='',onlyNew=false,hide=false,shown=[];
+    const norm=s=>s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/đ/g,'d').replace(/[’′]/g,"'");
+    function edgeStrip(state){
+      const positions=[...C.EDGE_SLOTS,[0,-1,1],[0,-1,-1]];
+      return '<span class="rx-edges">'+positions.map((p,i)=>{
+        const colors=state.filter(s=>C.eq(s.p,p)).sort((a,b)=>Math.abs(b.n[1])-Math.abs(a.n[1]));
+        return '<span>'+['UF','UL','UB','UR','DF','DB'][i]+colors.map(s=>'<i style="background:'+C.FACE_COLORS[s.c]+'"></i>').join('')+'</span>';
+      }).join('')+'</span>';
+    }
+    if(k==='lse')$('#rx-results').insertAdjacentHTML('beforebegin','<p class="lead">Dải màu dưới mỗi khối cho biết sáu cạnh. Hàng đầu là ô trên mặt U hoặc D, hàng sau là ô quay ngang.</p>');
+    function draw(){
+      const q=norm($('#rx-q').value.trim());
+      $('#rx-score').textContent=score(list)+'/'+list.length+' đã thuộc';
+      $('#rx-groups').replaceChildren();
+      for(const g of ['',...groups]){
+        const subset=g?list.filter(it=>it.group===g):list;
+        const b=el(`<button class="chip ${g===group?'on':''}">${g||'Tất cả'} · ${score(subset)}/${subset.length}</button>`);
+        b.onclick=()=>{group=g;draw();};
+        $('#rx-groups').appendChild(b);
+      }
+      shown=list.filter(it=>(!group||it.group===group)&&(!onlyNew||!learned.has(it.key))&&norm([it.title,it.alg,it.desc,it.group,it.hint].join(' ')).includes(q));
+      const target=$('#rx-results');
+      target.innerHTML=shown.length?'':'<p class="lead">Không còn bài phù hợp. Hãy đổi nhóm hoặc bỏ bộ lọc.</p>';
+      $('#rx-random').disabled=!shown.length;
+      for(const g of groups){
+        const items=shown.filter(it=>it.group===g);
+        if(!items.length)continue;
+        const grid=el('<div class="grid rx-grid"></div>');
+        target.append(el('<h3>'+g+'</h3>'),grid);
+        for(const it of items){
+          const done=learned.has(it.key);
+          const card=el(`<button class="rx-card ${done?'rx-done':''}"><div>${k==='cmll'?R.topViewSVG(it.state,'cmll'):'<canvas></canvas>'}</div><b>${done?'✓ ':''}${it.title}</b><small>${it.hint||it.group}</small><code>${hide?'Xem đáp án':it.alg}</code></button>`);
+          grid.appendChild(card);
+          if(k==='lse')card.querySelector('b').insertAdjacentHTML('beforebegin',edgeStrip(it.state));
+          if(k!=='cmll')R.renderCubeThumb(card.querySelector('canvas'),it.state,148,124,it.slot?R.f2lColorFor(it.slot):undefined,it.yaw);
+          card.onclick=()=>openDetail(it,shown,draw);
+        }
+      }
+    }
+    $('#rx-q').oninput=draw;
+    $('#rx-new').onclick=e=>{onlyNew=!onlyNew;e.currentTarget.classList.toggle('on',onlyNew);draw();};
+    $('#rx-hide').onclick=e=>{hide=!hide;e.currentTarget.textContent=hide?'Hiện công thức':'Ẩn công thức';draw();};
+    $('#rx-random').onclick=()=>openDetail(shown[Math.floor(Math.random()*shown.length)],shown,draw);
+    draw();
   }
   function updateNav() {
     const side = $('.side'), sy = side ? side.scrollTop : 0;
@@ -1255,7 +1346,7 @@
     const base = it.base || it, idx = list.indexOf(base);
     const vars = base.N ? [] : base.variants || [], vi = it.vi || 0;
     modalCtx = { onClose };
-    const hasGray = it.kind === 'f2l' || it.kind === 'wv' || it.big;
+    const hasGray = it.kind === 'f2l' || it.kind === 'wv' || it.big || (it.kind==='basic' && it.slot);
     const grayFn = it.big ? it.colorFn : it.kind === 'wv' ? R.wvColor : R.f2lColorFor(it.slot, it.N);
     const yawOf = () => it.big ? -35 : R.SLOT_YAW[it.slot || 'FR'];
     sheet.innerHTML = `
@@ -1311,14 +1402,14 @@
       if (!player.total) { $('#stepinfo').textContent = it.impossible ? 'Kéo để xoay xem khối từ mọi phía' : ''; bplay.textContent = '▶ Chạy'; return; }
       $('#stepinfo').textContent = `Bước ${player.index}/${player.total}` + (player.index === 0 ? ' — trạng thái ban đầu của tình huống' : player.index === player.total ? ' — hoàn thành!' : '');
     };
-    player = new R.Player(canvas, { size: it.N ? 380 : 340, yaw: hasGray ? yawOf() : undefined, colorFn: hasGray ? grayFn : undefined, onChange: upd, engine: it.N ? BCUBE.make(it.N) : undefined, N: it.N });
+    player = new R.Player(canvas, { size: it.N ? 380 : 340, yaw: hasGray ? yawOf() : it.yaw, colorFn: hasGray ? grayFn : undefined, onChange: upd, engine: it.N ? BCUBE.make(it.N) : undefined, N: it.N });
     player.load(it.state, it.play);
     const P = player;
     const film = $('#film'), toks = C.tokens(it.play);
     P.states.forEach((s, i) => {
       const f = el(`<button class="fr" title="${i ? 'Sau bước ' + i : 'Trạng thái ban đầu'}"><canvas></canvas><span>${i ? esc(toks[i - 1]) : 'Đầu'}</span></button>`);
       film.appendChild(f); frames.push(f);
-      R.renderCubeThumb(f.querySelector('canvas'), s, 70, 70, hasGray ? grayFn : undefined, hasGray ? yawOf() : -35, it.N);
+      R.renderCubeThumb(f.querySelector('canvas'), s, 70, 70, hasGray ? grayFn : undefined, hasGray ? yawOf() : (it.yaw ?? -35), it.N);
       f.onclick = () => P.seek(i);
     });
     sheet.querySelector('.x').onclick = closeModal;

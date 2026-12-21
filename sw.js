@@ -1,5 +1,5 @@
 /* Sinh tự động bởi tools/build-web.js */
-const CACHE = 'rubik-academy-91c7368e51';
+const CACHE = 'rubik-academy-ef35c20ae4';
 const FILES = [
  "./",
  "index.html",
@@ -19,6 +19,7 @@ const FILES = [
  "js/print.js",
  "js/pwa.js",
  "js/render.js",
+ "js/roux.js",
  "js/solver.js",
  "js/stackmat.js",
  "js/timer.js",
