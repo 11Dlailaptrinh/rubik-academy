@@ -1,8 +1,8 @@
 /* Sinh tự động bởi tools/build-web.js */
-const CACHE = 'rubik-academy-ef35c20ae4';
+const CACHE = 'rubik-academy-21adaf90bd';
 const FILES = [
- "./",
  "index.html",
+ "update.html",
  "manifest.webmanifest",
  "css/style.css",
  "js/app.js",
@@ -27,18 +27,24 @@ const FILES = [
  "icons/icon-192.png",
  "icons/icon-512.png"
 ];
+const assets = new Map(FILES.map(f => [new URL(f,self.registration.scope).href,f]));
+assets.set(self.registration.scope, 'index.html');
 self.addEventListener('install', e => {
-  e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES.map(f => new Request(f, { cache: 'reload' })))).then(() => self.skipWaiting()));
+  e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES.map(f => new Request(f+'?v=21adaf90bd', { cache: 'reload' })))).then(() => self.skipWaiting()));
 });
 self.addEventListener('activate', e => {
-  e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim()));
+  e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k.startsWith('rubik-academy-') && k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim()));
 });
-// ưu tiên bộ nhớ đệm (chạy offline, mở nhanh); bản mới được tải về khi có mạng và dùng ở lần mở sau
+self.addEventListener('message', e => {
+  if (e.data?.type === 'ra-version') e.source?.postMessage({type:'ra-version',version:'21adaf90bd'});
+});
 self.addEventListener('fetch', e => {
-  if (e.request.method !== 'GET' || new URL(e.request.url).origin !== location.origin) return;
-  e.respondWith(caches.open(CACHE).then(async c => {
-    const hit = await c.match(e.request, { ignoreSearch: true });
-    const net = fetch(e.request, { cache: 'no-cache' }).then(r => { if (r.ok) c.put(e.request, r.clone()); return r; }).catch(() => hit);
-    return hit || net;
-  }));
+  if (e.request.method !== 'GET') return;
+  const url = new URL(e.request.url);
+  url.search = '';
+  url.hash = '';
+  const file = assets.get(url.href);
+  if (!file) return;
+  const key = file+'?v=21adaf90bd';
+  e.respondWith(caches.open(CACHE).then(async c => (await c.match(key)) || fetch(key)));
 });
