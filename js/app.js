@@ -13,8 +13,15 @@
   // Ghim công thức hay dùng ra màn hình chính: [{ key, vi (cách giải đã chọn), note }]
   const PIN_KEY = 'rubik-pins';
   const pins = (() => { try { const a = JSON.parse(localStorage.getItem(PIN_KEY) || '[]'); return Array.isArray(a) ? a.filter(p => p && p.key) : []; } catch (e) { return []; } })();
-  const savePins = () => { try { localStorage.setItem(PIN_KEY, JSON.stringify(pins)); } catch (e) { /* bỏ qua */ } };
-  const pinOf = k => pins.find(p => p.key === k);
+  const pinMap = new Map();
+  const rebuildPinMap = () => { pinMap.clear(); for (let i = 0; i < pins.length; i++) pinMap.set(pins[i].key, pins[i]); };
+  rebuildPinMap();
+  const savePins = () => { rebuildPinMap(); try { localStorage.setItem(PIN_KEY, JSON.stringify(pins)); } catch (e) { /* bỏ qua */ } };
+  const pinOf = k => pinMap.get(k);
+  const lazyProp = (obj, prop, fn) => Object.defineProperty(obj, prop, {
+    configurable: true, enumerable: true,
+    get() { const v = fn.call(this); Object.defineProperty(this, prop, { value: v, writable: true, configurable: true, enumerable: true }); return v; }
+  });
 
   /* ---------- dữ liệu ---------- */
   const SHAPE_VN = { dot: 'Chấm', line: 'Đường thẳng', L: 'Chữ L', cross: 'Chữ thập', other: 'Khác' };
@@ -66,87 +73,125 @@
   function buildF2L() {
     const items = window.F2LData.map(d => {
       const base = C.caseState(d.alg);
-      // chọn lần xoay U để cặp cần giải lộ rõ nhất từ góc nhìn trước-phải
-      let best = null;
+      // chọn lần xoay U để cặp cần giải lộ rõ nhất từ góc nhìn trước-phải (giữ luôn trạng thái tốt nhất, không tính lại caseState)
+      let best = null, cur = base;
       for (let a = 0; a < 4; a++) {
-        const st = C.applyAlg(C.clone(base), Array(a).fill('U').join(' '));
+        const st = a ? C.applyAlg(C.clone(cur), 'U') : base;
+        cur = st;
         const vis = st.filter(s => isPair(s) && (s.n[1] === 1 || s.n[2] === 1 || s.n[0] === 1)).length;
         const corner = st.find(s => isPair(s) && s.home[1] === -1);
         const sc = vis * 10 + (C.eq(corner.p, [1, 1, 1]) ? 3 : 0) - a * 0.1;
-        if (!best || sc > best.sc) best = { a, sc };
+        if (!best || sc > best.sc) best = { a, sc, st };
       }
       const alg = mergeAUF((4 - best.a) % 4, d.alg);
-      const f = f2lFeatures(C.caseState(alg));
-      return { key: 'f2l-' + d.id, kind: 'f2l', alg, group: F2L_GROUPS[f.group][0], gi: f.group, tags: [], star: false, len: C.tokens(alg).length };
+      const f = f2lFeatures(best.st);
+      return { key: 'f2l-' + d.id, kind: 'f2l', alg, play: alg, pre: '', state: best.st, group: F2L_GROUPS[f.group][0], gi: f.group, tags: [], star: false, len: C.tokens(alg).length };
     });
     items.sort((a, b) => a.gi - b.gi || a.len - b.len);
     items.forEach((it, i) => { it.title = 'F2L ' + (i + 1); });
     return items;
   }
   const GROUP_DESC = Object.fromEntries(F2L_GROUPS);
+  // OLL theo nhóm hình dạng mà speedcuber dùng để nhận dạng (đã đối chiếu bằng mô phỏng: cùng nhóm thì cùng số cạnh/góc vàng)
+  const OLL_FAM = [
+    ['Chữ thập (OCLL)', [21, 22, 23, 24, 25, 26, 27], 'Đã có chữ thập vàng, chỉ còn 4 góc: H, Pi, U, T, L, Sune, Anti-Sune. Là bước 2 của 2-look OLL — học nhóm này đầu tiên.'],
+    ['Góc đã vàng', [28, 57], '4 góc đã vàng, chỉ còn 2 cạnh bị lật (dạng chữ L hoặc đường thẳng). Công thức ngắn, dùng M.'],
+    ['Chữ T', [33, 45], 'Mẫu vàng hình chữ T: một thanh 3 ô và đường thẳng qua tâm. OLL 45 (F R U R\' U\' F\') cũng là bước 1 của 2-look.'],
+    ['Hình vuông', [5, 6], 'Một khối vuông 2×2 vàng nằm ở một góc mặt trên.'],
+    ['Chữ C', [34, 46], 'Mẫu vàng hình chữ C (chữ U) mở về một phía, 2 góc vàng.'],
+    ['Chữ W', [36, 38], 'Mẫu vàng hình bậc thang (chữ W), 2 góc vàng.'],
+    ['Chữ P', [31, 32, 43, 44], 'Mẫu vàng hình chữ P: khối 2×2 có thêm một ô lồi ra.'],
+    ['Con cá', [9, 10, 35, 37], 'Mẫu vàng giống con cá: đường chéo qua tâm và một "đuôi" chữ L.'],
+    ['Tia chớp', [7, 8, 11, 12, 39, 40], 'Mẫu vàng zíc zắc: 7, 8, 11, 12 là tia chớp nhỏ (1 góc vàng); 39, 40 là tia chớp lớn (2 góc vàng).'],
+    ['Chữ L (không góc)', [47, 48, 49, 50, 53, 54], 'Hai cạnh vàng tạo chữ L quanh tâm, không góc nào vàng trên mặt trên.'],
+    ['Đường thẳng (chữ I)', [51, 52, 55, 56], 'Một đường thẳng vàng qua tâm, không góc nào vàng trên mặt trên.'],
+    ['Mã (knight move)', [13, 14, 15, 16], 'Đường thẳng vàng qua tâm + 1 góc vàng lệch sang bên, như nước đi quân mã.'],
+    ['Khó nhận (awkward)', [29, 30, 41, 42], 'Hình không đối xứng, khó gọi tên — nhận theo vị trí 2 góc vàng so với cạnh vàng.'],
+    ['Chấm', [1, 2, 3, 4, 17, 18, 19, 20], 'Chỉ có tâm vàng, không cạnh nào vàng — 8 ca khó nhất. 2-look: dùng OLL 2 (hoặc 45 rồi 44) để ra chữ thập.']
+  ];
+  const OLL_FAM_OF = {}; OLL_FAM.forEach(([n, ids, d], r) => { ids.forEach(id => { OLL_FAM_OF[id] = { n, r }; }); GROUP_DESC[n] = d; });
+  // PLL theo thứ tự học: 2-look trước (chỉ cạnh, chỉ góc), rồi đổi 2 góc kề, G-perm, đổi 2 góc chéo
+  const PLL_GRP = { 'Cạnh': 'Chỉ hoán vị cạnh', 'Góc': 'Chỉ hoán vị góc', 'Hoán đổi 2 góc kề': 'Đổi 2 góc kề', 'G-perm': 'G-perm', 'Hoán đổi 2 góc chéo': 'Đổi 2 góc chéo' };
+  const PLL_ORDER = ['Ua', 'Ub', 'H', 'Z', 'Aa', 'Ab', 'E', 'T', 'Ja', 'Jb', 'Ra', 'Rb', 'F', 'Ga', 'Gb', 'Gc', 'Gd', 'Y', 'V', 'Na', 'Nb'];
+  Object.assign(GROUP_DESC, {
+    'Chỉ hoán vị cạnh': 'Góc đã đúng chỗ, chỉ cạnh đổi chỗ (Ua, Ub, H, Z). Nhận dạng: cả 4 mặt bên đều có "đèn pha" (2 góc cùng màu). Bước 2 của 2-look PLL.',
+    'Chỉ hoán vị góc': 'Cạnh đã đúng chỗ, chỉ góc đổi chỗ (Aa, Ab, E). A-perm có đúng một mặt có đèn pha, E-perm không có. Bước 1 của 2-look PLL.',
+    'Đổi 2 góc kề': 'Hai góc nằm cạnh nhau đổi chỗ, kèm một cặp cạnh: T, Ja, Jb, Ra, Rb, F.',
+    'G-perm': 'Đổi 2 góc kề và xoay vòng 3 cạnh: Ga, Gb, Gc, Gd — khó nhận nhất, nên học sau cùng.',
+    'Đổi 2 góc chéo': 'Hai góc chéo nhau đổi chỗ: Y, V, Na, Nb.'
+  });
   const SETS = {
     f2l: buildF2L(),
     oll: window.LLData.OLL.map(d => {
       const st = C.caseState(d.alg), info = C.ollInfo(st);
-      const tags = [SHAPE_VN[info.shape]];
+      const fam = OLL_FAM_OF[d.id], tags = [SHAPE_VN[info.shape]];
       if (NICK[d.id]) tags.push(NICK[d.id]);
-      return { key: 'oll-' + d.id, kind: 'oll', num: d.id, title: 'OLL ' + d.id, alg: d.alg, group: SHAPE_VN[info.shape], tags, info, star: OLL_STAR[d.id] || false };
-    }),
+      return { key: 'oll-' + d.id, kind: 'oll', num: d.id, title: 'OLL ' + d.id, nick: NICK[d.id] || '', alg: d.alg, play: d.alg, pre: '', state: st, group: fam.n, fr: fam.r, tags, info, star: OLL_STAR[d.id] || false };
+    }).sort((a, b) => a.fr - b.fr || a.num - b.num),
     pll: window.LLData.PLL.map(d => {
-      const st = C.caseState(d.alg), info = C.pllInfo(st);
-      return { key: 'pll-' + d.name, kind: 'pll', name: d.name, title: 'PLL ' + d.name, alg: d.alg, alts: d.alts || [], group: d.group, tags: d.alts && d.alts.length ? [d.group, (d.alts.length + 1) + ' công thức'] : [d.group], info, star: PLL_STAR[d.name] || false };
-    })
+      const st0 = C.caseState(d.alg), info = C.pllInfo(st0);
+      const g = PLL_GRP[d.group] || d.group;
+      // xoay U (AUF) sao cho hình tình huống gọn nhất, giống sơ đồ chuẩn
+      let best = 99, ba = 0, stBest = st0, cur = st0;
+      for (let a = 0; a < 4; a++) {
+        if (a) cur = C.applyAlg(C.clone(cur), 'U');
+        const pp = C.pllPerm(cur), mv = pp.c.filter((v, i) => v !== i).length + pp.e.filter((v, i) => v !== i).length;
+        if (mv < best) { best = mv; ba = a; stBest = cur; }
+      }
+      const pre = ba ? ['', "U'", 'U2', 'U'][ba] : '';
+      const play = pre ? pre + ' ' + d.alg : d.alg;
+      const it = { key: 'pll-' + d.name, kind: 'pll', name: d.name, title: 'PLL ' + d.name, alg: d.alg, play, pre, state: stBest, alts: d.alts || [], group: g, tags: d.alts && d.alts.length ? [g, (d.alts.length + 1) + ' công thức'] : [g], info, star: PLL_STAR[d.name] || false };
+      if (it.alts.length) lazyProp(it, 'variants', () => it.alts.map(alg => {
+        for (const a of ['', 'U', 'U2', "U'"]) for (const c of ['', 'U', 'U2', "U'"]) {
+          const S = C.applyAlg(C.clone(stBest), [a, alg, c].join(' '));
+          if (S.every(s => C.eq(s.p, s.home) && C.eq(s.n, C.FACES[s.c]))) { const pl = [a, alg, c].filter(Boolean).join(' '); return { alg, pre: a, post: c, play: pl, setup: C.invertAlg(pl) }; }
+        }
+        return null;
+      }).filter(Boolean));
+      return it;
+    }).sort((a, b) => PLL_ORDER.indexOf(a.name) - PLL_ORDER.indexOf(b.name))
   };
   /* ---------- Bộ mở rộng: COLL, ZBLL, Winter Variation ---------- */
   const ZB_SHAPE = { T: 'T', U: 'U', L: 'L', H: 'H', Pi: 'Pi', S: 'Sune', AS: 'Anti-Sune' };
   const ZB_OLL = { T: 24, U: 23, L: 25, H: 21, Pi: 22, S: 27, AS: 26 };
   const ZB_COLOR = { T: '#ffd500', U: '#ff7a1a', L: '#3ddc84', H: '#4aa8ff', Pi: '#c77dff', S: '#ff5d8f', AS: '#2dd4bf' };
   const ZB_COLL = {}; window.ZBLLData.forEach(d => { if (d.coll) ZB_COLL[d.shape + d.set] = d; });
-  SETS.zbll = window.ZBLLData.map(d => ({
-    key: 'zbll-' + d.id, kind: 'zbll', title: 'ZBLL ' + d.id, alg: d.alg, shape: d.shape, set: d.set, coll: d.coll, fb: d.fb, fbPre: d.fbPre,
-    group: `${ZB_SHAPE[d.shape]} · nhóm góc ${d.set}`, chip: ZB_SHAPE[d.shape],
-    tags: [ZB_SHAPE[d.shape], ...(d.coll ? ['COLL'] : ['Cạnh: ' + d.fb])], star: false
-  }));
-  SETS.coll = window.ZBLLData.filter(d => d.coll).map(d => ({
-    key: 'coll-' + d.shape + d.set, kind: 'coll', title: `COLL ${d.shape}${d.set}`, alg: d.alg, shape: d.shape, set: d.set, zbll: d.id,
-    group: ZB_SHAPE[d.shape], tags: [ZB_SHAPE[d.shape]], star: false
-  }));
-  const OCLL_KEYS = Object.entries(ZB_OLL).map(([sh, id]) => [C.ollKey(C.caseState(window.LLData.OLL.find(o => o.id === id).alg)), sh]);
+  SETS.zbll = window.ZBLLData.map(d => {
+    const it = {
+      key: 'zbll-' + d.id, kind: 'zbll', title: 'ZBLL ' + d.id, alg: d.alg, play: d.alg, pre: '', shape: d.shape, set: d.set, coll: d.coll, fb: d.fb, fbPre: d.fbPre,
+      group: `${ZB_SHAPE[d.shape]} · nhóm góc ${d.set}`, chip: ZB_SHAPE[d.shape],
+      tags: [ZB_SHAPE[d.shape], ...(d.coll ? ['COLL'] : ['Cạnh: ' + d.fb])], star: false
+    };
+    lazyProp(it, 'state', () => C.caseState(d.alg));
+    return it;
+  });
+  SETS.coll = window.ZBLLData.filter(d => d.coll).map(d => {
+    const it = {
+      key: 'coll-' + d.shape + d.set, kind: 'coll', title: `COLL ${d.shape}${d.set}`, alg: d.alg, play: d.alg, pre: '', shape: d.shape, set: d.set, zbll: d.id,
+      group: ZB_SHAPE[d.shape], tags: [ZB_SHAPE[d.shape]], star: false
+    };
+    lazyProp(it, 'state', () => C.caseState(d.alg));
+    return it;
+  });
+  const OLL_BY_ID = Object.fromEntries(SETS.oll.map(o => [o.num, o]));
+  const OCLL_KEYS = Object.entries(ZB_OLL).map(([sh, id]) => [C.ollKey(OLL_BY_ID[id].state), sh]);
   SETS.wv = window.WVData.map(d => {
     // nếu chỉ chèn cặp bằng R U R' thì mặt trên sẽ thành hình OCLL nào?
+    const baseSt = C.caseState(d.alg);
     let after = null;
     for (const a of ['', 'U', 'U2', "U'"]) {
-      const s2 = C.applyAlg(C.caseState(d.alg), a + " R U R'");
+      const s2 = C.applyAlg(C.clone(baseSt), a + " R U R'");
       if (!C.isF2LIntact(s2)) continue;
       const i = C.ollInfo(s2); after = i.corners === 4 ? 'skip' : (OCLL_KEYS.find(([k]) => k === C.ollKey(s2)) || [])[1]; break;
     }
     const g = after === 'skip' ? 'Mặt trên sẽ vàng sẵn' : after ? `Nếu chèn thường sẽ ra ${ZB_SHAPE[after]}` : 'Khác';
-    return { key: 'wv-' + d.id, kind: 'wv', title: d.id, alg: d.alg, wvAfter: after, group: g, tags: after && after !== 'skip' ? [ZB_SHAPE[after]] : [], star: false };
+    return { key: 'wv-' + d.id, kind: 'wv', title: d.id, alg: d.alg, play: d.alg, pre: '', state: baseSt, wvAfter: after, group: g, tags: after && after !== 'skip' ? [ZB_SHAPE[after]] : [], star: false };
   });
   const PALETTE = ['#ffd500', '#ff7a1a', '#3ddc84', '#4aa8ff', '#c77dff', '#ff5d8f', '#2dd4bf', '#f4a261', '#9aa3b8'];
   for (const k in SETS) {
     const groups = [...new Set(SETS[k].map(i => i.group))];
     for (const it of SETS[k]) {
       it.gc = it.shape ? ZB_COLOR[it.shape] : PALETTE[groups.indexOf(it.group) % PALETTE.length];
-      let st = C.caseState(it.alg); it.play = it.alg; it.pre = '';
-      if (k === 'pll') { // xoay U (AUF) sao cho hình tình huống gọn nhất, giống sơ đồ chuẩn
-        let best = 99, ba = 0, cur = C.clone(st);
-        for (let a = 0; a < 4; a++) {
-          const pp = C.pllPerm(cur), mv = pp.c.filter((v, i) => v !== i).length + pp.e.filter((v, i) => v !== i).length;
-          if (mv < best) { best = mv; ba = a; }
-          C.applyAlg(cur, 'U');
-        }
-        if (ba) { st = C.applyAlg(st, Array(ba).fill('U').join(' ')); it.pre = ['', "U'", 'U2', 'U'][ba]; it.play = it.pre + ' ' + it.alg; }
-      }
-      it.state = st;
-      // công thức thay thế: tìm xoay U trước / sau (AUF) để giải đúng từ cùng trạng thái hiển thị
-      if (it.alts && it.alts.length) it.variants = it.alts.map(alg => {
-        for (const a of ['', 'U', 'U2', "U'"]) for (const c of ['', 'U', 'U2', "U'"]) {
-          const S = C.applyAlg(C.clone(st), [a, alg, c].join(' '));
-          if (S.every(s => C.eq(s.p, s.home) && C.eq(s.n, C.FACES[s.c]))) { const play = [a, alg, c].filter(Boolean).join(' '); return { alg, pre: a, post: c, play, setup: C.invertAlg(play) }; }
-        }
-        return null;
-      }).filter(Boolean);
     }
   }
   // Trường hợp đặc biệt: hiện thêm trong từng mục, nhưng không tính vào tiến độ / bài kiểm tra
@@ -158,11 +203,13 @@
   };
   const SPECIAL = {};
   for (const k of ['f2l', 'oll', 'pll']) SPECIAL[k] = window.SpecialData[k].map((d, i) => {
-    const state = d.tamper ? C.tamper(C.solved(), d.tamper) : C.caseState(d.alg);
     const tags = d.impossible ? ['Khối bị lắp sai', 'Sửa bằng tay'] : d.tamper ? ['F2L sai ngầm', 'Có công thức sửa'] : ['Đặc biệt', ...(d.slot && d.slot !== 'FR' ? ['Rãnh ' + d.slot] : [])];
-    return { key: `sp-${k}-${i}`, kind: k, title: d.title, alg: d.alg, play: d.alg, state, group: SPECIAL_G, gc: d.impossible ? '#ff4d4d' : '#ff5d8f', tags, star: false, special: true, desc: d.note, slot: d.slot,
-      impossible: d.impossible, fixText: d.fixText, after: d.after, setup: d.setup, view3d: !!d.tamper && !d.impossible,
-      info: k === 'oll' ? C.ollInfo(state) : k === 'pll' ? C.pllInfo(state) : undefined };
+    const it = { key: `sp-${k}-${i}`, kind: k, title: d.title, alg: d.alg, play: d.alg, group: SPECIAL_G, gc: d.impossible ? '#ff4d4d' : '#ff5d8f', tags, star: false, special: true, desc: d.note, slot: d.slot,
+      impossible: d.impossible, fixText: d.fixText, after: d.after, setup: d.setup, view3d: !!d.tamper && !d.impossible };
+    lazyProp(it, 'state', () => d.tamper ? C.tamper(C.solved(), d.tamper) : C.caseState(d.alg));
+    if (k === 'oll') lazyProp(it, 'info', function () { return C.ollInfo(this.state); });
+    else if (k === 'pll') lazyProp(it, 'info', function () { return C.pllInfo(this.state); });
+    return it;
   });
 
   /* ---------- Khối lớn: 4×4 và 5×5 (phương pháp thu gọn) ---------- */
@@ -170,12 +217,12 @@
   const BIG_PAL = ['#4aa8ff', '#3ddc84', '#ffd500', '#c77dff', '#ff7a1a', '#2dd4bf', '#ff5d8f'];
   const BIG_GROUP_DESC = {
     'Ký hiệu lớp rộng & lớp trong': 'Trên khối lớn, ngoài R U F… còn có nước đi nhiều lớp (Rw, 3Rw) và nước đi lớp trong (2R, 3R). Bấm từng thẻ để xem lớp nào quay — lớp đang quay được tô màu đầy đủ, phần còn lại làm nhạt.',
-    'Bước 1 · Tâm': 'Ghép 4 ô tâm mỗi mặt thành cùng một màu. Các công thức dưới đây chỉ hoán vị vòng 3 ô tâm (commutator), không đụng góc/cạnh — dùng khi gần xong và còn lẻ vài ô.',
-    'Bước 2 · Cạnh': 'Ghép 2 cánh cạnh (wing) cùng cặp màu thành một cạnh. Mỗi công thức hoán vị vòng 3 cánh cạnh, không đụng tâm và góc — dùng cho các cạnh cuối cùng khó ghép.',
-    'Bước 1a · Tâm chéo (X-center)': 'Tâm 5×5 có 9 ô mỗi mặt: 4 ô ở góc (X-center), 4 ô giữa cạnh (T-center) và 1 ô tâm cố định. Nhóm này hoán vị vòng 3 ô X-center — công thức giống hệt của 4×4.',
-    'Bước 1b · Tâm chữ thập (T-center)': 'Hoán vị vòng 3 ô T-center (ô nằm giữa các cạnh của mặt, hình dấu cộng quanh tâm). Dùng lớp giữa <code>3U</code>… nên chỉ có ở 5×5.',
-    'Bước 2a · Cạnh ngoài (wing)': 'Mỗi cạnh 5×5 gồm 3 mảnh: 2 cánh (wing) ở hai bên + 1 cạnh giữa. Nhóm này hoán vị vòng 3 cánh cạnh.',
-    'Bước 2b · Cạnh giữa': 'Hoán vị vòng 3 cạnh giữa (mảnh ở chính giữa mỗi cạnh) bằng lớp giữa — cũng chính là bước "cạnh" của một khối 3×3.'
+    'Hai tâm cuối (L2C)': 'Đủ 7 thế có thể gặp khi chỉ còn tâm trên (vàng) và tâm trước (xanh lá) lẫn nhau. Chỉ dùng Rw, U, F — đúng kiểu speedcuber. Trước khi làm, xoay U / F để mặt trên và mặt trước khớp hình (2 nước này không phá gì).',
+    'Hai tâm cuối (L2C) — ghép thanh 1×3': 'Thao tác nền tảng: đưa thanh 1×3 ở cột phải của mặt trước lên mặt trên (Rw), xoay U để đổi chỗ, rồi đưa cột về (Rw\'). Ghép xong thanh ở mặt trên rồi mới chèn — giống cách làm L2C 4×4.',
+    'Sửa ô lẻ cuối — tâm chéo': 'Khi chỉ còn vài ô tâm chéo (X-center) lẫn giữa mặt trên và mặt trước.',
+    'Sửa ô lẻ cuối — tâm chữ thập': 'Khi chỉ còn vài ô tâm chữ thập (T-center) lẫn giữa mặt trên và mặt trước. 3R là lớp giữa (giống M\' của 3×3).',
+    'Ghép cạnh 3-2-3 (Yau)': 'Ghép 2 cạnh FL và FR cùng lúc bằng "flip-flop" R U R\' F R\' F\' R kẹp giữa 2 nước lệch lớp. Không đụng cạnh tầng dưới nên dùng được cả khi đã làm cross (phương pháp Yau).',
+    'Hai cạnh cuối (L2E)': 'Khi chỉ còn 2 cạnh chưa ghép: đặt chúng ở FL và FR rồi dùng công thức L2E — ngắn hơn flip-flop.'
   };
   Object.assign(GROUP_DESC, BIG_GROUP_DESC);
   const bigStateOf = (N, d) => {
@@ -229,46 +276,68 @@
   const BIG_INTRO = { 4: META.b4.intro, 5: META.b5.intro };
   delete META.b4; delete META.b5;
   function bigItem(N, d, groups) {
-    const B = BCUBE.make(N), state = bigStateOf(N, d);
-    let hlFn;
-    if (d.demo) { const lay = B.parseAlg(d.alg)[0].lay; hlFn = s => lay(s.home); }
-    else { const set = new Set(B.misplaced(state).map(s => s.home.join() + '|' + s.c)); hlFn = s => set.has(s.home.join() + '|' + s.c); }
-    return { key: d.id, kind: 'big', big: true, N, title: d.title, alg: d.alg, play: d.alg, state, colorFn: s => (hlFn(s) ? C.FACE_COLORS[s.c] : R.MUTED[s.c]),
+    const it = { key: d.id, kind: 'big', big: true, N, title: d.title, alg: d.alg, play: d.alg,
       group: d.special ? SPECIAL_G : d.group, gc: d.special ? '#ff5d8f' : BIG_PAL[Math.max(0, groups.indexOf(d.group)) % BIG_PAL.length],
-      tags: d.tags || [], star: false, desc: d.desc, special: !!d.special, demo: !!d.demo, after: d.after, parity: d.kind === 'parity',
+      tags: d.tags || [], star: false, desc: d.desc, special: !!d.special, demo: !!d.demo, after: d.after, parity: d.kind === 'parity', hl: d.hl,
       setup: d.start ? (d.start.flip ? `(1 cặp cạnh ${d.start.flip} bị lật — tình huống này xuất hiện khi ghép cạnh, không tạo bằng xoay thường)` : undefined) : d.demo ? '' : undefined };
+    lazyProp(it, 'state', () => bigStateOf(N, d));
+    lazyProp(it, 'colorFn', function () {
+      const B = BCUBE.make(N), state = this.state;
+      let hlFn;
+      if (d.demo) { const lay = B.parseAlg(d.alg)[0].lay; hlFn = s => lay(s.home); }
+      else if (d.hl === 'centers') hlFn = s => /center|fixed/.test(B.kind(s.home));
+      else if (d.hl === 'edges') {
+        const ext = N - 1, nm = p => (Math.abs(p[1]) === ext ? (p[1] > 0 ? 'U' : 'D') : '') + (Math.abs(p[2]) === ext ? (p[2] > 0 ? 'F' : 'B') : '') + (Math.abs(p[0]) === ext ? (p[0] > 0 ? 'R' : 'L') : '');
+        const set = new Set(state.filter(s => /wing|mid-edge/.test(B.kind(s.p)) && d.hlEdges.includes(nm(s.p))).map(s => s.home.join() + '|' + s.c));
+        hlFn = s => set.has(s.home.join() + '|' + s.c);
+      } else { const set = new Set(B.misplaced(state).map(s => s.home.join() + '|' + s.c)); hlFn = s => set.has(s.home.join() + '|' + s.c); }
+      return s => (hlFn(s) ? C.FACE_COLORS[s.c] : R.MUTED[s.c]);
+    });
+    return it;
   }
   function bigPuzzle(N) {
     const id = N + 'x' + N, nm = N + '×' + N, B = BCUBE.make(N), data = window.BigData[N];
-    const secOf = d => d.kind === 'notation' ? 'intro' : d.kind === 'parity' ? d.stage : /center/.test(d.kind) ? 'centers' : 'edges';
+    const secOf = d => d.sec || (d.kind === 'notation' ? 'intro' : d.kind === 'parity' ? d.stage : /center/.test(d.kind) ? 'centers' : 'edges');
     const groups = [...new Set(data.filter(d => !d.special).map(d => d.group))];
     for (const sec of ['intro', 'centers', 'edges', 'f2l', 'oll', 'pll']) { SETS[id + '/' + sec] = []; SPECIAL[id + '/' + sec] = []; }
     for (const d of data) (d.special && d.kind !== 'notation' ? SPECIAL : SETS)[id + '/' + secOf(d)].push(bigItem(N, d, groups));
-    // CFOP: dịch nguyên bộ 3×3 sang ký hiệu N×N (r → (N-1)Rw, M → 2-(N-1)L), trạng thái tính trên khối N×N
+    // CFOP: dịch nguyên bộ 3×3 sang ký hiệu N×N (r → (N-1)Rw, M → 2-(N-1)L), trạng thái tính lười khi mở mục
     for (const k of ['f2l', 'oll', 'pll']) SETS[id + '/' + k] = SETS[k].map(it => {
       const play = B.from3x3(it.play);
-      return Object.assign({}, it, { key: id + '-' + it.key, N, tags: it.tags.filter(t => !/ công thức$/.test(t)), alg: B.from3x3(it.alg), play, pre: it.pre ? B.from3x3(it.pre) : '', state: B.caseState(play), state3: it.state });
+      const copy = {
+        key: id + '-' + it.key, kind: it.kind, num: it.num, name: it.name, title: it.title, nick: it.nick,
+        N, alg: B.from3x3(it.alg), play, pre: it.pre ? B.from3x3(it.pre) : '',
+        group: it.group, gc: it.gc, tags: it.tags.filter(t => !/ công thức$/.test(t)), info: it.info, star: it.star,
+        alts: it.alts, state3: it.state
+      };
+      if (it.alts && it.alts.length) lazyProp(copy, 'variants', () => it.variants);
+      lazyProp(copy, 'state', () => B.caseState(play));
+      return copy;
     });
     const conv = `<code>r</code> → <code>${N - 1}Rw</code>, <code>M</code> → <code>2-${N - 1}L</code>`;
     const cfop = (k, txt) => ({ name: META[k].name, full: `${nm} · ${META[k].full}`, intro: `Sau khi thu gọn (tâm + ghép cạnh xong), ${nm} được giải như một khối 3×3 — đây là đủ ${SETS[k].length} trường hợp ${META[k].name}, công thức đã dịch sang ký hiệu ${nm} (${conv}; các nước mặt ngoài giữ nguyên). Mọi công thức đã kiểm chứng trên khối ${nm} mô phỏng: sau khi thu gọn, trạng thái khớp tuyệt đối với 3×3. ${txt}` });
     Object.assign(META, {
       [id + '/intro']: { name: 'Phương pháp & ký hiệu', full: nm + ' · phương pháp thu gọn (Reduction)', intro: BIG_INTRO[N] },
-      [id + '/centers']: { name: 'Tâm', full: nm + ' · bước 1 của phương pháp thu gọn', intro: `Ghép các ô tâm mỗi mặt thành cùng một màu. Phần lớn làm bằng trực giác (đưa từng khối ô tâm lên bằng nước lớp trong như <code>2R</code>, <code>Uw</code>); các công thức dưới đây giúp sửa vài ô lẻ cuối cùng mà không phá phần đã làm. <b>Cách đọc hình:</b> chỉ các ô bị công thức tác động có màu đầy đủ.` },
-      [id + '/edges']: { name: 'Ghép cạnh', full: nm + ' · bước 2 của phương pháp thu gọn', intro: `Ghép các mảnh cạnh cùng cặp màu thành 12 cạnh hoàn chỉnh. Cách thường dùng: đưa 2 mảnh cần ghép về cùng một hàng bằng lớp trong (vd <code>Uw</code>), ghép lại, rồi trả lớp trong về chỗ ("slice – flip – slice"). Khi còn vài cạnh cuối, dùng các công thức hoán vị vòng 3 cánh dưới đây — chúng không đụng tâm và góc.` },
+      [id + '/centers']: { name: 'Tâm', full: nm + ' · bước 1 của phương pháp thu gọn', intro: N === 4
+        ? 'Cách speedcuber làm tâm 4×4: <b>2 tâm đối diện đầu tiên</b> (vd trắng rồi vàng) làm bằng trực giác — ghép từng thanh 1×2 rồi chèn bằng nước lớp rộng (<code>Rw</code>, <code>Uw</code>). Tiếp theo <b>2 tâm kế</b> cũng bằng trực giác, chỉ dùng <code>Rw</code> và <code>U</code> để không phá 2 tâm đầu. Còn <b>2 tâm cuối (L2C)</b>: xoay khối cho chúng nằm ở mặt trên và mặt trước rồi dùng 1 trong 7 công thức dưới. <b>Cách đọc hình:</b> chỉ các ô tâm có màu đầy đủ, cạnh và góc làm nhạt (ở bước này chưa cần quan tâm).'
+        : 'Cách speedcuber làm tâm 5×5: mỗi mặt gồm tâm cố định + 4 tâm chữ thập + 4 tâm chéo. Ghép thành <b>thanh 1×3</b> (tâm chéo – tâm chữ thập – tâm chéo) rồi chèn cả thanh bằng <code>Rw</code> / <code>3Rw</code> — nhanh hơn nhiều so với từng ô. Làm 4 tâm đầu bằng trực giác; <b>2 tâm cuối</b> ở mặt trên + mặt trước dùng các thao tác ghép thanh, cuối cùng sửa các ô lẻ bằng công thức. <b>Cách đọc hình:</b> chỉ các ô tâm có màu đầy đủ.' },
+      [id + '/edges']: { name: 'Ghép cạnh', full: nm + ' · bước 2 của phương pháp thu gọn', intro: (N === 4
+        ? 'Cách speedcuber ghép cạnh 4×4 (Yau / Redux): đặt 2 cạnh chưa ghép ở <b>FL</b> và <b>FR</b> sao cho 2 cánh cùng màu nằm <b>cùng độ cao</b> (cùng nửa trên hoặc cùng nửa dưới) ở hai bên. Lệch lớp (<code>Uw\'</code> hoặc <code>Dw</code>), dùng flip-flop <code>R U R\' F R\' F\' R</code> (lật cạnh FR tại chỗ) rồi trả lớp — cả 2 cạnh được ghép. Trong lúc ghép, đưa cạnh chưa ghép từ tầng trên xuống bằng <code>U</code> và các nước mặt ngoài; 2 cạnh cuối cùng dùng <b>L2E</b>. '
+        : 'Cách speedcuber ghép cạnh 5×5: cạnh giữa cho biết cạnh đó là cạnh nào — ghép 2 cánh vào hai bên cạnh giữa. Dùng y hệt công thức của 4×4 (Uw / Dw là 2 lớp nên cạnh giữa không bị lệch): đặt 2 cạnh ở FL và FR, lệch lớp, flip-flop hoặc L2E, trả lớp. Cạnh cuối cùng có thể gặp <b>parity cạnh</b> (xem phần Trường hợp đặc biệt). ')
+        + '<b>Cách đọc hình:</b> chỉ các mảnh của 2 cạnh đang ghép có màu đầy đủ. Mọi mô tả tình huống và cách làm đều được sinh từ mô phỏng nên khớp đúng hình.' },
       [id + '/f2l']: cfop('f2l', 'Cross làm bằng trực giác như 3×3.'),
       [id + '/oll']: cfop('oll', N % 2 ? '5×5 không có parity: mọi hình mặt trên đều là một trong 57 OLL.' : 'Nếu mặt trên có số cạnh vàng LẺ (1 hoặc 3) thì đó là <b>parity OLL</b> — xem phần Trường hợp đặc biệt ở cuối trang.'),
       [id + '/pll']: cfop('pll', N % 2 ? '5×5 không có parity: mọi tầng trên đều là một trong 21 PLL.' : 'Nếu chỉ có 2 cạnh đổi chỗ (không giống PLL nào) thì đó là <b>parity PLL</b> — xem phần Trường hợp đặc biệt ở cuối trang.')
     });
-    SPECIAL_DESC[id + '/centers'] = 'Ca hoán vị vòng đặc biệt: hai trong ba ô tâm nằm trên cùng một mặt.';
-    SPECIAL_DESC[id + '/edges'] = 'Ca hoán vị vòng đặc biệt: hai trong ba mảnh cạnh nằm trên cùng một cạnh.';
+        SPECIAL_DESC[id + '/edges'] = 'Parity cạnh 5×5 — chỉ gặp ở cạnh cuối cùng khi ghép cạnh: 2 cánh bị lật so với cạnh giữa, hoặc 2 cạnh đối diện tráo cánh cho nhau. L2E không giải được.';
     SPECIAL_DESC[id + '/oll'] = 'Parity OLL — chỉ có trên 4×4: đúng 1 cạnh bị lật (số cạnh vàng lẻ). Không có OLL 3×3 nào giải được.';
     SPECIAL_DESC[id + '/pll'] = 'Parity PLL — chỉ có trên 4×4: chỉ 2 cạnh đổi chỗ. Không có PLL 3×3 nào giải được.';
     return { id, name: nm, N, icon: N === 4 ? '🟦' : '🟪', desc: N % 2 ? 'Thu gọn về 3×3 · tâm chéo + chữ thập · không parity' : 'Thu gọn về 3×3 · tâm · ghép cạnh · parity',
       sections: [['intro', 'Phương pháp', '📘'], ['centers', 'Tâm', '🎯'], ['edges', 'Ghép cạnh', '🔗'], ['f2l', 'F2L', '🧩'], ['oll', 'OLL', '🟨'], ['pll', 'PLL', '🔄']] };
   }
   const PUZZLES = [
-    { id: '3x3', name: '3×3', N: 3, icon: '🧊', desc: 'CFOP đầy đủ + COLL, ZBLL, Winter Variation',
-      sections: [['learn', 'Học từ đầu', '🎓'], ['notation', 'Ký hiệu', '📖'], ['f2l', 'F2L', '🧩'], ['oll', 'OLL', '🟨'], ['pll', 'PLL', '🔄'], ['coll', 'COLL', '🔶'], ['zbll', 'ZBLL', '🧠'], ['wv', 'Winter Variation', '❄️'], ['solve', 'Giải khối của bạn', '🛠️'], ['practice', 'Luyện tập', '🎯'], ['exam', 'Kiểm tra', '📝']] },
+    { id: '3x3', name: '3×3', N: 3, icon: '🧊', desc: 'CFOP, Roux + COLL, ZBLL, Winter Variation',
+      sections: [['learn', 'Học từ đầu', '🎓'], ['notation', 'Ký hiệu', '📖'], ['f2l', 'F2L', '🧩'], ['oll', 'OLL', '🟨'], ['pll', 'PLL', '🔄'], ['coll', 'COLL', '🔶'], ['zbll', 'ZBLL', '🧠'], ['wv', 'Winter Variation', '❄️'], ['smart', 'Smart Cube', '📡'], ['solve', 'Giải khối của bạn', '🛠️'], ['practice', 'Luyện tập', '🎯'], ['exam', 'Kiểm tra', '📝']] },
     ...Object.keys(window.BigData).map(Number).sort((a, b) => a - b).map(bigPuzzle)
   ];
   const setKeyOf = (pz, sec) => (pz.id === '3x3' ? sec : pz.id + '/' + sec);
@@ -278,43 +347,92 @@
     for (const [sec] of pz.sections) { const k = pz.id === '3x3' && sec === 'learn' ? 'learn' : setKeyOf(pz, sec); if (k === 'learn' || SETS[k]) { const p = progress(k); n += p.n; total += p.total; } }
     return { n, total, pct: total ? Math.round(n * 100 / total) : 0 };
   };
+  const ITEM_MAP = new Map();
+  for (const k in SETS) for (const it of SETS[k]) ITEM_MAP.set(it.key, { it, list: SETS[k] });
+  for (const k in SPECIAL) for (const it of SPECIAL[k]) ITEM_MAP.set(it.key, { it, list: SPECIAL[k] });
+
   const viewMode = it => ({ zbll: 'pll', coll: 'pll', wv: 'oll' })[it.kind] || it.kind;
-  const thumbHTML = it => it.big ? '<canvas></canvas>' : it.kind === 'f2l' || it.view3d || it.kind === 'wv' ? `<canvas></canvas><div class="mini" title="Nhìn từ trên xuống">${R.topViewSVG(it.state, viewMode(it), { slot: it.slot, N: it.N })}</div>` : it.kind === 'zbll' || it.kind === 'coll' ? R.topViewSVG(it.state, 'pll', { arrows: false }) : R.topViewSVG(it.state, it.kind, { arrows: it.kind === 'pll', N: it.N, state3: it.state3 });
+  const needsCanvas = it => !!(it.big || it.kind === 'f2l' || it.view3d || it.kind === 'wv');
+  const thumbHTML = it => it._thumb || (it._thumb = it.big ? '<canvas></canvas>' : it.kind === 'f2l' || it.view3d || it.kind === 'wv' ? `<canvas></canvas><div class="mini" title="Nhìn từ trên xuống">${R.topViewSVG(it.state, viewMode(it), { slot: it.slot, N: it.N })}</div>` : it.kind === 'zbll' || it.kind === 'coll' ? R.topViewSVG(it.state, 'pll', { arrows: false }) : R.topViewSVG(it.state, it.kind, { arrows: it.kind === 'pll', N: it.N, state3: it.state3 }));
   function fillThumb(root, it) {
+    const cv = root.querySelector('canvas');
+    if (!cv || cv.dataset.drawn) return;
+    cv.dataset.drawn = '1';
     if (it.big) {
-      const ctx = R.setupCanvas(root.querySelector('canvas'), 200, 165), d = Math.PI / 180;
+      const ctx = R.setupCanvas(cv, 200, 165), d = Math.PI / 180;
       R.drawCube(ctx, it.state, { cx: 100, cy: 165 * 0.53, scale: 165 * 0.205, persp: 9, yaw: -38 * d, pitch: 30 * d, colorFn: it.colorFn, N: it.N });
-    } else if (it.kind === 'f2l') R.renderF2LThumb(root.querySelector('canvas'), it.state, 200, 165, it.slot || 'FR', it.N);
+    } else if (it.kind === 'f2l') R.renderF2LThumb(cv, it.state, 200, 165, it.slot || 'FR', it.N);
     else if (it.view3d || it.kind === 'wv') {
-      const ctx = R.setupCanvas(root.querySelector('canvas'), 200, 165), d = Math.PI / 180;
+      const ctx = R.setupCanvas(cv, 200, 165), d = Math.PI / 180;
       R.drawCube(ctx, it.state, { cx: 100, cy: 165 * 0.53, scale: 165 * 0.205, persp: 9, yaw: -38 * d, pitch: 30 * d, colorFn: it.kind === 'wv' ? R.wvColor : undefined });
     }
   }
 
   /* ---------- router ---------- */
   let timerW = null, stopHero = null, notationPlayer = null, currentRoute = 'home', routeQuery, curPz = PUZZLES[0];
+  let activePlayers = [], thumbObserver = null;
+  const regPlayer = p => { activePlayers.push(p); return p; };
+  const cleanupPage = () => {
+    if (thumbObserver) { thumbObserver.disconnect(); thumbObserver = null; }
+    for (let i = 0; i < activePlayers.length; i++) activePlayers[i].destroy();
+    activePlayers = []; notationPlayer = null;
+  };
   try { curPz = PUZZLES.find(p => p.id === localStorage.getItem('rubik-puzzle')) || curPz; } catch (e) { /* bỏ qua */ }
   const lastSec = {};
-  const SHORT = { wv: 'WV', learn: 'Học', notation: 'Ký hiệu', solve: 'Giải', practice: 'Luyện', exam: 'Kiểm tra', intro: 'Cách giải', centers: 'Tâm', edges: 'Cạnh' };
-  const PAGES_3 = { learn: renderLearn, notation: renderNotation, practice: renderPractice, solve: renderSolve, exam: renderExam };
+  const SHORT = { wv: 'WV', learn: 'Học', notation: 'Ký hiệu', smart: 'Smart', solve: 'Giải', practice: 'Luyện', exam: 'Kiểm tra', intro: 'Cách giải', centers: 'Tâm', edges: 'Cạnh' };
+  const cfop = ['f2l','oll','pll','coll','zbll','wv'];
+  PUZZLES[0].sections.splice(2, 0, ['cfop','CFOP','🧩'], ['roux','Roux','🧱']);
+  const PAGES_3 = { cfop: renderCFOP, roux: renderRoux, learn: renderLearn, notation: renderNotation, smart: renderSmart, practice: renderPractice, solve: renderSolve, exam: renderExam };
+
+  function renderCFOP() {
+    const cards = cfop.map(k => {
+      const p = progress(k);
+      return `<a class="method-row" href="#/3x3/${k}"><b>${META[k].name}</b><span>${META[k].full}</span><small>${p.n}/${p.total}</small><progress value="${p.n}" max="${p.total}"></progress></a>`;
+    });
+    view.innerHTML = `<h1>CFOP</h1><p class="lead">Cross → F2L → OLL → PLL</p>
+      <a class="method-row" href="#/learn?3"><b>Cross</b><span>Ghép chữ thập trắng và căn bốn cạnh theo màu tâm.</span>›</a>
+      ${cards.slice(0,3).join('')}<h2>Mở rộng</h2>${cards.slice(3).join('')}`;
+  }
+
+  function renderRoux() {
+    const steps = [
+      ['FB · Khối trái', "L' U' L", 'Đặt cạnh trắng–đỏ xuống dưới bên trái. Ghép hai cặp góc–cạnh ở trước và sau để tạo khối 1×2×3. Ví dụ này chèn cặp trước bên trái.'],
+      ['SB · Khối phải', "R U R'", 'Giữ khối trái, dựng khối đối diện quanh cạnh trắng–cam. Dùng U, R và M để đưa các mảnh về bên phải. Thử chèn cặp cuối.'],
+      ['CMLL · Bốn góc trên', "R U R' U R U2 R'", 'Đưa bốn góc về đúng vị trí và hướng, giữ hai khối bên dưới. Đây là trường hợp Sune. Tạm bỏ qua sáu cạnh còn lại.'],
+      ['LSE · Sáu cạnh cuối', "M2 U M2 U2 M2 U M2", 'Định hướng sáu cạnh, đưa hai cạnh trên trái và trên phải về đúng chỗ, rồi giải bốn cạnh giữa. Ví dụ này đổi hai cặp cạnh đối diện. M xoay lớp giữa cùng chiều L.']
+    ];
+    view.innerHTML = `<h1>Roux</h1><p class="lead">Giữ vàng ở trên, xanh lá ở trước. Mỗi bài là một tình huống độc lập. Bấm vào bài để xem từng nước xoay.</p><div id="roux-list"></div><a class="btn" href="#/smart">📡 Smart Cube</a>`;
+    const list = steps.map(([title,alg,desc],i) => ({key:'roux-'+i, kind:'basic', title, alg, play:alg, desc, state:C.caseState(alg), tags:['Roux'], group:'Roux', gc:'#27c586'}));
+    list.forEach(it => {
+      const row = el(`<button class="method-row"><canvas></canvas><span><b>${it.title}</b><br>${it.desc}<br><code>${it.alg}</code></span></button>`);
+      $('#roux-list').appendChild(row);
+      R.renderCubeThumb(row.querySelector('canvas'),it.state,110,100);
+      row.onclick = () => openDetail(it,list);
+    });
+  }
   function updateNav() {
-    $('#pzsw').innerHTML = PUZZLES.map(p => `<a href="#/${p.id}/${lastSec[p.id] || p.sections[0][0]}" class="${p === curPz && currentRoute !== 'home' && currentRoute !== 'timer' ? 'on' : p === curPz ? 'cur' : ''}" title="${esc(p.desc)}">${p.name}</a>`).join('');
+    const side = $('.side'), sy = side ? side.scrollTop : 0;
+    $('#pzsw').innerHTML = PUZZLES.map(p => `<a href="#/${p.id}/${lastSec[p.id] || p.sections[0][0]}" class="${p === curPz && !['home', 'timer', 'print'].includes(currentRoute) ? 'on' : p === curPz ? 'cur' : ''}" title="${esc(p.desc)}">${p.name}</a>`).join('');
     const link = (href, on, ic, t, short, key) => {
       const hasP = !!key, pr = hasP && progress(key);
       return `<a href="${href}" class="${on ? 'on' : ''}"><span class="ic">${ic}</span><span class="lb">${t}</span><span class="lbs">${short || t}</span>${hasP ? ` <small class="cnt" style="margin-left:auto;opacity:.7">${pr.n}/${pr.total}</small><span class="pg"><i style="width:${pr.pct}%"></i></span>` : ''}</a>`;
     };
-    $('#tabs').innerHTML = link('#/home', currentRoute === 'home', '🏠', 'Trang chủ', 'Trang chủ') + link('#/timer', currentRoute === 'timer', '⏱️', 'Bấm giờ', 'Bấm giờ') +
+    $('#tabs').innerHTML = link('#/home', currentRoute === 'home', '🏠', 'Trang chủ', 'Trang chủ') + link('#/timer', currentRoute === 'timer', '⏱️', 'Bấm giờ', 'Bấm giờ') + link('#/print', currentRoute === 'print', '🖨️', 'In / Xuất PDF', 'In PDF') +
       `<div class="navh">${curPz.icon} Khối ${curPz.name}</div>` +
       curPz.sections.map(([sec, t, ic]) => {
+        if (curPz.id === '3x3' && cfop.includes(sec)) return '';
+        if (sec === 'cfop') return link('#/3x3/cfop', currentRoute === '3x3/cfop' || cfop.some(k => currentRoute === '3x3/' + k), ic, t);
         const k = curPz.id === '3x3' && sec === 'learn' ? 'learn' : setKeyOf(curPz, sec);
         return link(`#/${curPz.id}/${sec}`, currentRoute === curPz.id + '/' + sec, ic, t, SHORT[sec], k === 'learn' || (SETS[k] && SETS[k].length) ? k : null);
       }).join('');
+    if (side) side.scrollTop = sy;
     const on = $('#tabs a.on');
     if (on && matchMedia('(max-width: 700px)').matches) on.scrollIntoView({ inline: 'center', block: 'nearest' });
   }
 
   function route() {
     closeModal();
+    cleanupPage();
     if (stopHero) { stopHero(); stopHero = null; }
     if (timerW) { timerW.destroy(); timerW = null; }
     const [path, qs] = (location.hash.replace(/^#\/?/, '') || 'home').split('?'); routeQuery = qs;
@@ -325,18 +443,20 @@
       else if (PUZZLES[0].sections.some(x => x[0] === a)) { pz = PUZZLES[0]; sec = a; }
     }
     if (pz && !pz.sections.some(x => x[0] === sec)) sec = pz.sections[0][0];
-    if (!pz) { currentRoute = a === 'timer' ? 'timer' : 'home'; }
+    if (!pz) { currentRoute = a === 'timer' || a === 'print' ? a : 'home'; }
     else {
       curPz = pz; lastSec[pz.id] = sec; currentRoute = pz.id + '/' + sec;
       try { localStorage.setItem('rubik-puzzle', pz.id); } catch (e) { /* bỏ qua */ }
     }
     updateNav();
-    window.scrollTo(0, 0);
-    if (!pz) return currentRoute === 'timer' ? renderTimer() : renderHome();
+    window.scrollTo({ top: 0, behavior: 'instant' });
+    if (!pz) return currentRoute === 'timer' ? renderTimer() : currentRoute === 'print' ? window.PrintPage.render(view, routeQuery) : renderHome();
     if (pz.id === '3x3' && PAGES_3[sec]) return PAGES_3[sec]();
     renderSet(setKeyOf(pz, sec));
   }
   window.addEventListener('hashchange', route);
+  // dữ liệu dùng chung cho trang In / Xuất PDF (js/print.js)
+  window.RA = { SETS, SPECIAL, META, PUZZLES, GROUP_DESC, SPECIAL_DESC, SPECIAL_G, setKeyOf, pins, learned, esc, NICK };
 
   /* ---------- Trang chủ ---------- */
   function renderHome() {
@@ -349,12 +469,8 @@
     timerW = window.Timer.mount($('#timerw'), { full: true });
   }
 
-  // tìm mục theo key trong mọi bộ công thức (kể cả trường hợp đặc biệt, 4×4, 5×5)
-  function findItem(key) {
-    for (const k in SETS) { const it = SETS[k].find(i => i.key === key); if (it) return { it, list: SETS[k] }; }
-    for (const k in SPECIAL) { const it = (SPECIAL[k] || []).find(i => i.key === key); if (it) return { it, list: SPECIAL[k] }; }
-    return null;
-  }
+  // tìm mục theo key trong mọi bộ công thức (O(1) qua ITEM_MAP)
+  function findItem(key) { return ITEM_MAP.get(key) || null; }
   const variantOf = (it, vi) => vi && it.variants && it.variants[vi - 1] ? Object.assign({}, it, it.variants[vi - 1], { base: it, vi }) : it;
   function drawPins() {
     const box = $('#pins'); if (!box) return;
@@ -420,7 +536,7 @@
       </div>`;
     // minh hoạ cấu tạo khối
     if (L.special === 'anatomy') {
-      const P = new R.Player($('#acv'), { size: 340 });
+      const P = regPlayer(new R.Player($('#acv'), { size: 340 }));
       P.load(C.solved(), '');
       const DESC = {
         all: '26 mảnh: 6 tâm + 12 cạnh + 8 góc. Bấm để xem từng loại.',
@@ -570,7 +686,7 @@
       else if (e.key === 'Enter' && S.answered) { const n = $('#enext'); n && n.click(); }
     };
     document.addEventListener('keydown', onKey);
-    stopHero = () => { clearInterval(timer); document.removeEventListener('keydown', onKey); };
+    stopHero = () => { clearInterval(timer); document.removeEventListener('keydown', onKey); if (S.player) { S.player.destroy(); S.player = null; } };
 
     function visual(v, box, small) {
       if (v.type === 'svg') box.innerHTML = v.html;
@@ -581,7 +697,7 @@
       } else if (v.type === 'move') {
         if (small) { box.innerHTML = `<div class="qicon mono">${esc(v.alg)}</div>`; return; }
         box.innerHTML = '<canvas></canvas><button class="btn" id="replay">↻ Xem lại</button>';
-        const P = S.player = new R.Player(box.querySelector('canvas'), { size: 280 });
+        const P = S.player = regPlayer(new R.Player(box.querySelector('canvas'), { size: 280 }));
         P.load(C.solved(), v.alg); P.speed = 0.7;
         setTimeout(() => P.play(), 350);
         box.querySelector('#replay').onclick = () => { P.seek(0); P.play(); };
@@ -612,7 +728,7 @@
         $('#efb').innerHTML = `<div class="fb ${ok ? 'good' : 'badf'}"><b>${ok ? '✓ Chính xác!' : '✗ Chưa đúng — đáp án: ' + esc(q.answer)}</b><p>${esc(q.explain)}</p>
           <div class="ctrls" style="justify-content:flex-start">${q.item ? '<button class="btn" id="edemo">▶ Xem hoạt hình 3D</button>' : ''}<button class="btn pri" id="enext">${last ? 'Xem kết quả' : 'Câu tiếp theo →'}</button></div></div>`;
         if (q.item) $('#edemo').onclick = () => openDetail(q.item, [q.item]);
-        $('#enext').onclick = () => { if (S.player) S.player.pause(); S.player = null; S.i++; S.i < S.qs.length ? show() : finish(); };
+        $('#enext').onclick = () => { if (S.player) S.player.destroy(); S.player = null; S.i++; S.i < S.qs.length ? show() : finish(); };
       };
     }
 
@@ -679,7 +795,7 @@
           <div class="notation" id="nlist">${NOTES.map(([t, d]) => `<button data-t="${t}"><b>${esc(t)}</b><span>${esc(d)}</span></button>`).join('')}</div>
         </div>
       </div>`;
-    const P = notationPlayer = new R.Player($('#ncv'), { size: 340 });
+    const P = notationPlayer = regPlayer(new R.Player($('#ncv'), { size: 340 }));
     const algbox = $('#nalg');
     P.onChange = () => { algbox.querySelectorAll('.mv').forEach((m, i) => { m.classList.toggle('cur', i === P.index - 1); }); };
     function run(alg, fresh = true) {
@@ -701,60 +817,368 @@
     run('R U R\' U\'');
   }
 
+  /* ---------- Smart Cube trực tiếp (Bluetooth) ---------- */
+  function renderSmart() {
+    const SC = window.SmartCube;
+    const TRAIN_PRESETS = [
+      ['Sexy Move', "R U R' U'"],
+      ['Sune (OLL 27)', "R U R' U R U2 R'"],
+      ['Anti-Sune (OLL 26)', "R U2 R' U' R U' R'"],
+      ['PLL T', "R U R' U' R' F R2 U' R' U' R U R' F'"],
+      ['PLL Jb', "R U R' F' R U R' U' R' F R2 U' R'"],
+      ['PLL Ua', "R U' R U R U R U' R' U' R2"],
+      ['PLL H', "R2 U2 R U2 R2 U2 R2 U2 R U2 R2"]
+    ];
+    let mergeMoves = true, firstTs = 0, lastTs = 0;
+    // trạng thái luyện công thức trực tiếp
+    let trRaw = TRAIN_PRESETS[0][1], trSteps = [], trIdx = 0, trFix = [], trT0 = 0, trReps = 0, trBest = null, trLast = null;
+
+    const expandQuarters = alg => {
+      const out = [];
+      for (const t of C.tokens(alg)) {
+        if (!/^[RLUDFB](2|')?$/.test(t)) continue;
+        if (t.endsWith('2')) out.push(t[0] + '2');
+        else out.push(t);
+      }
+      return out;
+    };
+    const invQ = t => t.endsWith("'") ? t[0] : t[0] + "'";
+    const mergeStream = arr => {
+      if (!mergeMoves) return arr;
+      const q = t => t.endsWith('2') ? 2 : t.endsWith("'") ? 3 : 1;
+      const out = [];
+      for (let i = 0; i < arr.length; i++) {
+        const t = arr[i], last = out[out.length - 1];
+        if (last && last[0] === t[0]) {
+          const s = (q(last) + q(t)) % 4; out.pop();
+          if (s) out.push(t[0] + ['', '', '2', "'"][s]);
+        } else out.push(t);
+      }
+      return out;
+    };
+
+    view.innerHTML = `
+      <div class="sec-h"><div><h1>📡 Smart Cube trực tiếp</h1><p class="lead" style="margin:0">Kết nối Smart Cube qua Bluetooth để theo dõi chuyển động 3D trực tiếp, ghi lại công thức bạn vừa xoay và luyện công thức từng bước.</p></div></div>
+      <div class="box sc-conn">
+        <div class="sc-conn-row">
+          <button class="btn pri" id="scconn">📡 Kết nối Smart Cube</button>
+          <button class="btn" id="gani4">Kết nối GAN i4</button>
+          <span class="tm-smst" id="scst">Chưa kết nối</span>
+          <div class="sc-orient" role="group" aria-label="Hướng cầm khối">
+            <button class="chip" data-or="cfop" title="Vàng trên, xanh lá trước — khớp sơ đồ F2L/OLL/PLL">🟨 Vàng trên (CFOP)</button>
+            <button class="chip" data-or="wca" title="Trắng trên, xanh lá trước — chuẩn xáo WCA">⬜ Trắng trên (WCA)</button>
+          </div>
+          <button class="btn sm" id="schelp">Hỗ trợ những khối nào?</button>
+        </div>
+        <div class="sc-err" id="scerr"></div>
+      </div>
+      <div class="detail sc-layout">
+        <div class="stage">
+          <canvas id="sccv"></canvas>
+          <div class="ctrls">
+            <button class="btn" id="scsync" title="Đặt trạng thái khối 3D về đã giải (dùng khi khối thật đã giải)">↺ Đồng bộ đã giải</button>
+            <button class="btn" id="scview">⟲ Góc nhìn mặc định</button>
+            <button class="btn" id="scsolve" title="Đưa trạng thái hiện tại sang công cụ Giải khối CFOP">🛠️ Giải khối này</button>
+          </div>
+          <div class="sc-sim">
+            <small>Xoay nhanh (thử nghiệm không cần Smart Cube):</small>
+            <div class="sc-sim-btns">${['U', "U'", 'R', "R'", 'F', "F'", 'D', "D'", 'L', "L'", 'B', "B'"].map(m => `<button class="btn sm" data-mv="${m}">${m}</button>`).join('')}</div>
+          </div>
+        </div>
+        <div class="sc-right">
+          <div class="sc-kpis">
+            <div class="sc-kpi"><small>Trạng thái</small><b id="scsol">—</b></div>
+            <div class="sc-kpi"><small>Số nước</small><b id="scnum">0</b></div>
+            <div class="sc-kpi"><small>Tốc độ</small><b id="sctps">0.00 TPS</b></div>
+            <div class="sc-kpi"><small>Thời gian</small><b id="sctm">0.00s</b></div>
+          </div>
+          <div class="box sc-logbox">
+            <div class="sc-loghead">
+              <b>📝 Ghi nhận chuyển động trực tiếp</b>
+              <label class="sc-chk"><input type="checkbox" id="scmerge" checked> Gộp nước (R R → R2)</label>
+              <button class="btn sm" id="sccopy">📋 Chép</button>
+              <button class="btn sm" id="scclear">🧹 Xoá log</button>
+            </div>
+            <div class="sc-moves" id="scmoves"><span class="sc-empty">Hãy xoay Smart Cube (hoặc bấm nút xoay thử bên trái) — từng nước đi sẽ hiện ngay tại đây.</span></div>
+          </div>
+          <div class="box sc-train">
+            <div class="sc-loghead">
+              <b>🎯 Luyện công thức trực tiếp với Smart Cube</b>
+              <select class="btn sm" id="trpre" aria-label="Chọn công thức luyện tập">${TRAIN_PRESETS.map(([n, a], i) => `<option value="${i}">${esc(n)}</option>`).join('')}</select>
+            </div>
+            <div class="toolbar" style="margin:8px 0 6px">
+              <input id="tralg" value="${esc(trRaw)}" placeholder="Nhập công thức (chỉ mặt ngoài R U F L D B)…" style="flex:1">
+              <button class="btn sm" id="trset">Đặt</button>
+              <button class="btn sm" id="trrst">↺ Làm lại</button>
+            </div>
+            <div class="algbox" id="trsteps"></div>
+            <div class="sc-trstat" id="trstat"></div>
+          </div>
+        </div>
+      </div>`;
+
+    const colorFnOf = () => SC && SC.status.orient === 'wca' ? s => SC.WCA_COLORS[s.c] : undefined;
+    const P = regPlayer(new R.Player($('#sccv'), { size: 350, colorFn: colorFnOf() }));
+    P.load(SC ? C.clone(SC.state) : C.solved(), '');
+
+    function updateStatus() {
+      const st = SC.status;
+      const btn = $('#scconn'), stEl = $('#scst'), errEl = $('#scerr');
+      btn.textContent = st.connected ? '🔌 Ngắt kết nối' : st.connecting ? '⏳ Đang kết nối…' : '📡 Kết nối Smart Cube';
+      btn.className = 'btn ' + (st.connected ? '' : 'pri');
+      btn.disabled = st.connecting;
+      $('#gani4').hidden = st.connected || st.connecting;
+      const bat = st.battery != null ? ` · 🔋${st.battery}%` : '';
+      const [cls, txt] = st.error ? ['bad', 'Lỗi kết nối'] : st.connecting ? ['wait', 'Đang quét & ghép nối Bluetooth…'] : st.connected ? ['ok', `Đã kết nối ${st.name} (${st.protocol})${bat}`] : ['', 'Chưa kết nối (hỗ trợ GAN, Giiker, GoCube, QiYi, MoYu AI)'];
+      stEl.className = 'tm-smst ' + cls; stEl.textContent = txt;
+      errEl.textContent = st.error || '';
+      view.querySelectorAll('[data-or]').forEach(b => b.classList.toggle('on', b.dataset.or === st.orient));
+      P.colorFn = colorFnOf(); P.draw();
+    }
+
+    function updateLog() {
+      const raw = SC.history.map(x => x.move);
+      const shown = mergeStream(raw);
+      $('#scsol').innerHTML = SC.status.solved ? '<span style="color:var(--ok)">✓ Đã giải</span>' : '<span style="color:var(--accent)">Đang xoay</span>';
+      $('#scnum').textContent = String(shown.length);
+      const dt = firstTs && lastTs > firstTs ? (lastTs - firstTs) / 1000 : 0;
+      $('#sctm').textContent = dt ? dt.toFixed(2) + 's' : '0.00s';
+      $('#sctps').textContent = dt > 0.05 ? (raw.length / dt).toFixed(2) + ' TPS' : '0.00 TPS';
+      const box = $('#scmoves');
+      if (!shown.length) {
+        box.innerHTML = '<span class="sc-empty">Hãy xoay Smart Cube (hoặc bấm nút xoay thử bên trái) — từng nước đi sẽ hiện ngay tại đây.</span>';
+      } else {
+        box.innerHTML = shown.map((m, i) => `<span class="mv ${i === shown.length - 1 ? 'cur' : ''}">${esc(m)}</span>`).join('');
+        box.scrollTop = box.scrollHeight;
+      }
+    }
+
+    // Luyện công thức: hỗ trợ nước kép (vd R2 = xoay R hai lần hoặc R' hai lần) và báo quay ngược khi sai
+    let halfDone = ''; // lưu hướng nửa đầu của nước 2 (vd 'R' hoặc "R'")
+    function resetTrainer(keepStats) {
+      trSteps = expandQuarters(trRaw);
+      trIdx = 0; trFix = []; halfDone = ''; trT0 = 0;
+      if (!keepStats) { trReps = 0; trBest = null; trLast = null; }
+      drawTrainer();
+    }
+    function drawTrainer() {
+      const box = $('#trsteps');
+      if (!trSteps.length) { box.innerHTML = '<span class="sc-empty">Công thức cần gồm các nước mặt ngoài R, U, F, L, D, B.</span>'; return; }
+      box.innerHTML = trSteps.map((m, i) => {
+        const cls = i < trIdx ? 'done' : i === trIdx ? (trFix.length ? 'err' : halfDone ? 'half' : 'cur') : '';
+        return `<span class="mv ${cls}">${esc(m)}</span>`;
+      }).join('');
+      const st = $('#trstat');
+      if (trFix.length) {
+        st.innerHTML = `<span style="color:var(--bad)">✗ Lệch bước — xoay ngược lại: <code>${esc(trFix.slice().reverse().join(' '))}</code></span>`;
+      } else {
+        const info = [`Hoàn thành: <b>${trReps}</b> lần`];
+        if (trLast != null) info.push(`Vừa xong: <b>${(trLast / 1000).toFixed(2)}s</b> (${(trSteps.length / Math.max(0.05, trLast / 1000)).toFixed(2)} TPS)`);
+        if (trBest != null) info.push(`Nhanh nhất: <b style="color:var(--ok)">${(trBest / 1000).toFixed(2)}s</b>`);
+        st.innerHTML = info.join(' · ');
+      }
+    }
+    function feedTrainer(mv) {
+      if (!trSteps.length) return;
+      // nếu đang cần sửa nước sai
+      if (trFix.length) {
+        if (mv === trFix[trFix.length - 1]) { trFix.pop(); drawTrainer(); return; }
+        trFix.push(invQ(mv)); if (trFix.length > 6) { resetTrainer(true); return; }
+        drawTrainer(); return;
+      }
+      const want = trSteps[trIdx];
+      if (!trT0) trT0 = performance.now();
+      if (want.endsWith('2')) {
+        if (mv[0] === want[0]) {
+          if (!halfDone) { halfDone = mv; drawTrainer(); return; }
+          if (mv === halfDone) { halfDone = ''; trIdx++; }
+          else { halfDone = ''; drawTrainer(); return; } // R rồi R' = quay về trước khi làm R2
+        } else {
+          if (halfDone) { trFix.push(invQ(halfDone)); halfDone = ''; }
+          trFix.push(invQ(mv)); drawTrainer(); return;
+        }
+      } else if (mv === want) {
+        trIdx++;
+      } else {
+        trFix.push(invQ(mv)); drawTrainer(); return;
+      }
+      if (trIdx >= trSteps.length) {
+        trLast = Math.max(10, performance.now() - trT0);
+        trReps++; if (trBest == null || trLast < trBest) trBest = trLast;
+        trIdx = 0; trT0 = 0; halfDone = '';
+      }
+      drawTrainer();
+    }
+
+    const off = SC.on((type, data) => {
+      if (type === 'move') {
+        if (!firstTs) firstTs = data.ts;
+        lastTs = data.ts;
+        P.liveMove(data.move);
+        updateLog();
+        feedTrainer(data.move);
+      } else if (type === 'reset') {
+        firstTs = 0; lastTs = 0;
+        P.load(C.clone(SC.state), '');
+        updateLog();
+      } else {
+        updateStatus();
+      }
+    });
+    stopHero = () => off();
+
+    $('#gani4').onclick = () => SC.connect({ganOnly:true});
+    $('#scconn').onclick = () => { if (SC.status.connected) SC.disconnect(); else SC.connect(); };
+    view.querySelectorAll('[data-or]').forEach(b => b.onclick = () => { SC.setOrient(b.dataset.or); });
+    $('#schelp').onclick = () => alert(
+      'Các dòng Smart Cube Bluetooth được hỗ trợ:\n\n' +
+      '• GAN: GAN 356 i / i2 / i3 / i4 / iCarry / iCarry 2, GAN 12 ui / MagLev, GAN 14 ui, Monster Go 3Ai, AiCube\n' +
+      '• Giiker / Xiaomi: Giiker i3 / i3S / Supercube, Xiaomi Mi Smart Magic Cube, HeyKube\n' +
+      '• GoCube / Rubik\'s Connected\n' +
+      '• QiYi / X-Man: QiYi Smart Cube (QY-QYSC), X-Man Tornado V4 AI\n' +
+      '• MoYu: MoYu WeiLong V10 AI / WRM AI (WCU_MY32), MoYu AI đời cũ (MHC)\n\n' +
+      'Lưu ý:\n' +
+      '1. Đóng hẳn app hãng (CubeStation, GoCube, WCU Cube…) trước khi kết nối.\n' +
+      '2. Xoay nhẹ một mặt để đánh thức Smart Cube rồi bấm "Kết nối Smart Cube".\n' +
+      '3. Nếu khối đang đã giải mà hình 3D lệch, bấm "↺ Đồng bộ đã giải".\n' +
+      '4. Chọn đúng hướng cầm (Vàng trên hay Trắng trên) để mặt xoay trên màn hình khớp tay bạn.'
+    );
+    $('#scsync').onclick = () => SC.resetState();
+    $('#scview').onclick = () => P.resetView();
+    $('#scsolve').onclick = () => {
+      let st = C.clone(SC.state);
+      // bộ giải CFOP dùng hệ màu vàng trên (U), trắng dưới (D), cam phải (R), đỏ trái (L)
+      if (SC.status.orient === 'wca') {
+        const Z2C = { U: 'D', D: 'U', R: 'L', L: 'R', F: 'F', B: 'B' };
+        st = C.applyAlg(st, 'z2');
+        st.forEach(s => { s.c = Z2C[s.c]; });
+      }
+      try { localStorage.setItem(SV_KEY, JSON.stringify(window.Solver.toFacelets(st))); } catch (e) { /* bỏ qua */ }
+      location.hash = '#/3x3/solve';
+    };
+    $('#scmerge').onchange = e => { mergeMoves = e.target.checked; updateLog(); };
+    $('#sccopy').onclick = () => {
+      const txt = mergeStream(SC.history.map(x => x.move)).join(' ');
+      if (!txt) return;
+      if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(txt).catch(() => {});
+      const b = $('#sccopy'); b.textContent = '✓ Đã chép'; setTimeout(() => { if (b) b.textContent = '📋 Chép'; }, 1200);
+    };
+    $('#scclear').onclick = () => { SC.history.length = 0; SC.status.moveCount = 0; firstTs = 0; lastTs = 0; updateLog(); };
+    view.querySelector('.sc-sim-btns').onclick = e => {
+      const b = e.target.closest('[data-mv]'); if (b) SC.simulateMove(b.dataset.mv, false);
+    };
+    $('#trpre').onchange = e => { trRaw = TRAIN_PRESETS[+e.target.value][1]; $('#tralg').value = trRaw; resetTrainer(false); };
+    $('#trset').onclick = () => { trRaw = $('#tralg').value; resetTrainer(false); };
+    $('#tralg').addEventListener('keydown', e => { if (e.key === 'Enter') { trRaw = $('#tralg').value; resetTrainer(false); } });
+    $('#trrst').onclick = () => resetTrainer(false);
+
+    updateStatus(); updateLog(); resetTrainer(false);
+  }
+
   /* ---------- Danh sách ---------- */
   function renderSet(kind) {
     const m = META[kind], list = SETS[kind].concat(SPECIAL[kind] || []);
     const groups = [...new Set(list.map(i => i.group))];
     const st = { q: '', g: 'Tất cả', star: false };
     view.innerHTML = `
-      <div class="sec-h"><div><h1>${m.name} <small style="font-weight:400;color:var(--muted);font-size:18px">— ${m.full}</small></h1></div><span class="pill" id="prog"></span></div>
+      <div class="sec-h"><div><h1>${m.name} <small style="font-weight:400;color:var(--muted);font-size:18px">— ${m.full}</small></h1></div><span style="display:flex;gap:8px;align-items:center"><a class="btn" href="#/print?sets=${encodeURIComponent(kind)}" title="In hoặc lưu PDF bộ công thức này (in màu)">🖨️ In / PDF</a><span class="pill" id="prog"></span></span></div>
       <p class="lead">${m.intro}</p>
       <div class="toolbar"><input id="q" type="search" placeholder="Tìm theo tên hoặc công thức…">
         <span id="chips" style="display:flex;gap:6px;flex-wrap:wrap"></span></div>
       <div id="grid"></div>`;
+    if (cfop.includes(kind)) view.insertAdjacentHTML('afterbegin','<a class="btn sm" href="#/cfop">← CFOP</a>');
     const base = kind.split('/').pop();
     const chips = ['Tất cả', ...(base === 'pll' || base === 'oll' ? ['⭐ 2-look'] : []), ...(kind === 'zbll' ? ['COLL (học trước)'] : []), ...new Set(list.map(i => i.chip || i.group))];
     $('#chips').innerHTML = chips.map(c => `<button class="chip" data-g="${esc(c)}">${esc(c)}</button>`).join('');
     const draw = () => {
+      if (thumbObserver) { thumbObserver.disconnect(); thumbObserver = null; }
+      const q = st.q;
       const items = list.filter(it => {
         if (st.star && !it.star) return false;
         if (st.g === 'COLL (học trước)') { if (!it.coll) return false; } else if (st.g !== 'Tất cả' && !st.star && (it.chip || it.group) !== st.g) return false;
-        const hay = (it.title + ' ' + it.alg + ' ' + it.tags.join(' ')).toLowerCase();
-        return hay.includes(st.q);
+        if (!q) return true;
+        const hay = it._hay || (it._hay = (it.title + ' ' + it.alg + ' ' + it.tags.join(' ')).toLowerCase());
+        return hay.includes(q);
       });
       const grid = $('#grid');
-      grid.innerHTML = '';
-      // khi không lọc: chia thành từng mục có tiêu đề theo nhóm
-      const sectioned = !st.q && !st.star && st.g === 'Tất cả';
-      const target = {};
-      if (sectioned) {
-        for (const g of groups) {
-          const n = items.filter(i => i.group === g).length;
-          const sec = el(`<section class="gsec"><div class="gsec-h" style="--gc:${list.find(i => i.group === g).gc}"><h3>${esc(g)} <span>${n}</span></h3>${g === SPECIAL_G ? `<p>${esc(SPECIAL_DESC[kind])}</p>` : GROUP_DESC[g] ? `<p>${esc(GROUP_DESC[g])}</p>` : ''}</div><div class="grid"></div></section>`);
-          grid.appendChild(sec); target[g] = sec.querySelector('.grid');
-        }
-      } else { const g = el('<div class="grid"></div>'); grid.appendChild(g); target.all = g; }
-      for (const it of items) {
-        const c = el(`<article class="card ${learned.has(it.key) ? 'done' : ''}" data-k="${it.key}" style="--gc:${it.gc}">
+      const cardHTML = it => {
+        const done = learned.has(it.key), cv = needsCanvas(it);
+        return `<article class="card ${done ? 'done' : ''}" data-k="${it.key}"${cv ? ' data-cv="1"' : ''} style="--gc:${it.gc}">
           <div class="thumb">${thumbHTML(it)}</div>
-          <div class="t"><b>${pinOf(it.key) ? '<span class="pinmark" title="Đã ghim ra màn hình chính">📌</span>' : ''}${esc(it.title)}</b><button class="tick ${learned.has(it.key) ? 'on' : ''}" title="Đã thuộc">✓</button></div>
+          <div class="t"><b>${pinOf(it.key) ? '<span class="pinmark" title="Đã ghim ra màn hình chính">📌</span>' : ''}${esc(it.title)}</b><button class="tick ${done ? 'on' : ''}" title="Đã thuộc">✓</button></div>
           <div class="tags">${it.star ? '<span class="tag star">⭐ 2-look</span>' : ''}${it.tags.map(t => `<span class="tag">${esc(t)}</span>`).join('')}</div>
-          <div class="alg">${it.alg ? esc(it.alg) : it.impossible ? '🚫 không có công thức — sửa bằng tay' : '— không cần công thức —'}</div></article>`);
-        (sectioned ? target[it.group] : target.all).appendChild(c); fillThumb(c, it);
+          <div class="alg">${it.alg ? esc(it.alg) : it.impossible ? '🚫 không có công thức — sửa bằng tay' : '— không cần công thức —'}</div></article>`;
+      };
+      if (!items.length) {
+        grid.innerHTML = '<p class="lead">Không tìm thấy trường hợp phù hợp.</p>';
+      } else {
+        // khi không lọc: chia thành từng mục có tiêu đề theo nhóm; dựng HTML 1 lần để tránh tạo hàng trăm DOM rời rạc
+        const sectioned = !q && !st.star && st.g === 'Tất cả';
+        if (sectioned) {
+          const byG = new Map();
+          for (const g of groups) byG.set(g, []);
+          for (const it of items) byG.get(it.group).push(it);
+          const parts = [];
+          for (const g of groups) {
+            const arr = byG.get(g); if (!arr.length) continue;
+            const desc = g === SPECIAL_G ? SPECIAL_DESC[kind] : GROUP_DESC[g];
+            parts.push(`<section class="gsec"><div class="gsec-h" style="--gc:${arr[0].gc}"><h3>${esc(g)} <span>${arr.length}</span></h3>${desc ? `<p>${esc(desc)}</p>` : ''}</div><div class="grid">${arr.map(cardHTML).join('')}</div></section>`);
+          }
+          grid.innerHTML = parts.join('');
+        } else {
+          grid.innerHTML = `<div class="grid">${items.map(cardHTML).join('')}</div>`;
+        }
+        // chỉ vẽ canvas 3D khi thẻ sắp vào vùng nhìn (giảm giật rõ rệt cho F2L / WV / 4×4 / 5×5)
+        const cvCards = grid.querySelectorAll('.card[data-cv]');
+        if (cvCards.length) {
+          if (typeof IntersectionObserver !== 'undefined') {
+            thumbObserver = new IntersectionObserver(entries => {
+              for (let i = 0; i < entries.length; i++) {
+                if (!entries[i].isIntersecting) continue;
+                const card = entries[i].target;
+                thumbObserver.unobserve(card);
+                const found = ITEM_MAP.get(card.dataset.k);
+                if (found) fillThumb(card, found.it);
+              }
+            }, { rootMargin: '250px 0px' });
+            cvCards.forEach(c => thumbObserver.observe(c));
+          } else {
+            cvCards.forEach(c => { const found = ITEM_MAP.get(c.dataset.k); if (found) fillThumb(c, found.it); });
+          }
+        }
       }
-      if (!items.length) grid.innerHTML = '<p class="lead">Không tìm thấy trường hợp phù hợp.</p>';
       $('#chips').querySelectorAll('.chip').forEach(b => b.classList.toggle('on', st.star ? b.dataset.g === '⭐ 2-look' : b.dataset.g === st.g));
       const p = progress(kind); $('#prog').textContent = `Đã thuộc ${p.n}/${p.total}`;
       draw.items = items;
     };
-    $('#q').addEventListener('input', e => { st.q = e.target.value.trim().toLowerCase(); draw(); });
+    const syncCards = () => {
+      const grid = $('#grid'); if (!grid) return;
+      grid.querySelectorAll('.card').forEach(card => {
+        const k = card.dataset.k, done = learned.has(k), pinned = !!pinOf(k);
+        card.classList.toggle('done', done);
+        const tk = card.querySelector('.tick'); if (tk) tk.classList.toggle('on', done);
+        const b = card.querySelector('.t b'), mark = b && b.querySelector('.pinmark');
+        if (pinned && !mark && b) b.insertAdjacentHTML('afterbegin', '<span class="pinmark" title="Đã ghim ra màn hình chính">📌</span>');
+        else if (!pinned && mark) mark.remove();
+      });
+      const p = progress(kind); const pr = $('#prog'); if (pr) pr.textContent = `Đã thuộc ${p.n}/${p.total}`;
+    };
+    let searchTimer = 0;
+    $('#q').addEventListener('input', e => {
+      const v = e.target.value.trim().toLowerCase();
+      if (v === st.q) return;
+      st.q = v;
+      clearTimeout(searchTimer);
+      if (!v) draw(); else searchTimer = setTimeout(draw, 100);
+    });
     $('#chips').addEventListener('click', e => {
       const b = e.target.closest('.chip'); if (!b) return;
       st.star = b.dataset.g === '⭐ 2-look'; st.g = st.star ? 'Tất cả' : b.dataset.g; draw();
     });
     $('#grid').addEventListener('click', e => {
       const card = e.target.closest('.card'); if (!card) return;
-      const it = list.find(x => x.key === card.dataset.k);
+      const found = ITEM_MAP.get(card.dataset.k); if (!found) return;
+      const it = found.it;
       if (e.target.closest('.tick')) {
         toggleLearned(it.key);
         card.classList.toggle('done', learned.has(it.key));
@@ -762,7 +1186,7 @@
         const p = progress(kind); $('#prog').textContent = `Đã thuộc ${p.n}/${p.total}`;
         return;
       }
-      openDetail(it, draw.items, () => draw());
+      openDetail(it, draw.items, syncCards);
     });
     draw();
   }
@@ -772,7 +1196,7 @@
   const modal = $('#modal'), sheet = $('#sheet');
   function closeModal() {
     if (modal.classList.contains('hidden')) return;
-    modal.classList.add('hidden'); player && player.pause(); player = null;
+    modal.classList.add('hidden'); if (player) { player.destroy(); player = null; }
     const cb = modalCtx && modalCtx.onClose; modalCtx = null; cb && cb();
   }
   modal.addEventListener('mousedown', e => { if (e.target === modal) closeModal(); });
@@ -787,9 +1211,9 @@
 
   function describe(it) {
     if (it.big) {
-      const L = [`<li>${it.demo ? '<b>Ký hiệu:</b> ' + it.desc : '<b>Tác dụng:</b> ' + esc(it.desc)}</li>`];
+      const L = [`<li>${it.demo ? '<b>Ký hiệu:</b> ' + it.desc : (/^Tình huống:/.test(it.desc) ? esc(it.desc).replace(/^Tình huống:/, '<b>Tình huống:</b>').replace(' Cách làm:', '</li><li><b>Cách làm:</b>') : '<b>Tác dụng:</b> ' + esc(it.desc))}</li>`];
       if (it.parity) L.push(`<li><b>Sau công thức:</b> ${esc(it.after)} — làm tiếp như 3×3 bình thường.${it.alg.includes('x ') ? ' Công thức có nước <code>x</code> (xoay cả khối) ở giữa — nhớ giữ nguyên.' : ''}</li>`);
-      if (!it.demo) L.push('<li><b>Cách đọc hình:</b> chỉ các mảnh bị công thức tác động có màu đầy đủ; mọi mảnh khác giữ đúng màu nhưng làm nhạt. Công thức là một phép hoán vị — áp dụng cho các mảnh đang ở đúng các vị trí như hình (xoay cả khối để đưa mảnh cần sửa về vị trí đó).</li>');
+      if (!it.demo) L.push('<li><b>Cách đọc hình:</b> ' + (it.hl === 'centers' ? 'chỉ các ô tâm có màu đầy đủ; cạnh và góc làm nhạt vì ở bước làm tâm chưa cần quan tâm.' : it.hl === 'edges' ? 'chỉ các mảnh của những cạnh đang ghép có màu đầy đủ; mọi thứ khác làm nhạt.' : 'chỉ các mảnh bị công thức tác động có màu đầy đủ; mọi mảnh khác giữ đúng màu nhưng làm nhạt.') + '</li>');
       L.push(`<li><b>Quy ước:</b> ${it.N === 4 ? '<code>2R</code> = lớp thứ 2 từ phải, <code>Rw</code> = 2 lớp ngoài.' : '<code>2R</code> = lớp thứ 2, <code>3R</code> = lớp giữa, <code>Rw</code> = 2 lớp ngoài, <code>3Rw</code> = 3 lớp ngoài.'}</li>`);
       return L.join('');
     }
@@ -808,7 +1232,6 @@
         it.star ? `<li><b>⭐ 2-look:</b> ${esc(it.star)}</li>` : '',
         `<li><b>Sau công thức:</b> có thể cần xoay U (AUF) để các mặt bên khớp màu tâm.</li>`].join('');
     }
-    if (it.kind === 'basic') return `<li>${esc(it.desc)}</li>`;
     if (it.kind === 'zbll' || it.kind === 'coll') {
       const col = ZB_COLL[it.shape + it.set], sh = ZB_SHAPE[it.shape];
       return [`<li><b>Hình góc:</b> ${sh} — 4 góc có mẫu vàng giống OLL ${ZB_OLL[it.shape]} (${sh}); 4 cạnh đã vàng (chữ thập).</li>`,
@@ -913,11 +1336,11 @@
     sheet.querySelectorAll('[data-vi]').forEach(b => b.onclick = () => {
       const k = +b.dataset.vi; if (k === vi) return;
       const v = k ? Object.assign({}, base, vars[k - 1], { base, vi: k }) : base;
-      const cb = modalCtx.onClose; player.pause(); openDetail(v, list, cb);
+      const cb = modalCtx.onClose; if (player) { player.destroy(); player = null; } openDetail(v, list, cb);
     });
     sheet.querySelectorAll('[data-n]').forEach(b => b.onclick = () => {
       const nxt = list[idx + +b.dataset.n]; if (!nxt) return;
-      const cb = modalCtx.onClose; player.pause(); openDetail(nxt, list, cb);
+      const cb = modalCtx.onClose; if (player) { player.destroy(); player = null; } openDetail(nxt, list, cb);
     });
     if (hasGray) $('#gray').addEventListener('change', e => frames.forEach((f, i) => R.renderCubeThumb(f.querySelector('canvas'), P.states[i], 70, 70, e.target.checked ? grayFn : undefined, yawOf(), it.N)));
     if ($('#bpin')) {
@@ -959,7 +1382,18 @@
     const POS = { U: [1, 4], L: [4, 1], F: [4, 4], R: [4, 7], B: [4, 10], D: [7, 4] };
     view.innerHTML = `
       <h1>Giải khối của bạn</h1>
-      <p class="lead">Tô màu khối Rubik thật của bạn vào hình trải phẳng bên dưới, app sẽ kiểm tra và <b>hướng dẫn giải từng bước theo CFOP</b> (Cross → F2L → OLL → PLL), mỗi bước có hoạt hình và liên kết tới thẻ công thức tương ứng.</p>
+      <p class="lead">Kết nối Smart Cube hoặc tô màu thủ công để xem lời giải CFOP từng bước.</p>
+      <div class="box">
+        <div class="sc-conn-row">
+          <button class="btn pri" id="svconnect">📡 Kết nối Smart Cube</button>
+          <button class="btn" id="svgan">Kết nối GAN i4</button>
+          <button class="btn" id="svlive">Tạm dừng</button>
+          <button class="btn" id="svseed">Đồng bộ từ bảng màu</button>
+          <span id="svstatus" role="status"></span>
+        </div>
+        <p>Ứng dụng ghi lại các nước xoay từ lúc kết nối. Hãy kết nối khi khối đã giải, rồi xáo và bấm <b>Kiểm tra &amp; giải</b> để giữ nguyên lời giải khi bạn xoay theo.</p>
+        <small>Nếu khối đã xáo trước khi kết nối, hãy tạm dừng, tô đúng màu hoặc nhập công thức xáo rồi chọn <b>Đồng bộ từ bảng màu</b>. Thao tác này đặt lại lịch sử xoay.</small>
+      </div>
       <div class="box sv-hold"><b>Cầm khối đúng hướng trước khi tô:</b> tâm <b style="color:${COLS.U}">vàng</b> hướng lên trên, tâm <b style="color:${COLS.F}">xanh lá</b> hướng về phía bạn (khi đó tâm đỏ ở trái, cam ở phải, xanh dương ở sau, trắng ở dưới). Giữ nguyên cách cầm này suốt lúc tô và lúc giải.
         <br>Mặt <b>Trên</b>: nghiêng khối nhìn từ trên xuống — hàng dưới cùng của ô vẽ là hàng giáp mặt Trước. Mặt <b>Dưới</b>: lật khối nhìn từ dưới lên — hàng trên cùng giáp mặt Trước. Các mặt bên: nhìn thẳng vào từng mặt.</div>
       <div class="sv">
@@ -987,7 +1421,7 @@
       if (i === 4) b.textContent = FACE_VN[f];
       net.appendChild(b);
     }
-    const prev = new R.Player($('#svcv'), { size: 260, colorFn: s => (s.c ? COLS[s.c] : '#3a3f4b') });
+    const prev = regPlayer(new R.Player($('#svcv'), { size: 260, colorFn: s => (s.c ? COLS[s.c] : '#3a3f4b') }));
     const prevState = () => { const st = C.solved(); for (const f of SVR.FACE_ORDER) for (let i = 0; i < 9; i++) { const p = SVR.cellPos(f, Math.floor(i / 3), i % 3); st.find(s => C.eq(s.p, p) && C.eq(s.n, C.FACES[f])).c = fl[f + i] || null; } return st; };
     function paint(bad = []) {
       net.querySelectorAll('.sv-c').forEach(b => {
@@ -997,8 +1431,59 @@
       $('#svpal').innerHTML = Object.keys(SVR.COLOR_NAME).map(c => `<button class="sv-sw ${pick === c ? 'on' : ''}" data-c="${c}" style="--c:${COLS[c]}"><i></i>${SVR.COLOR_NAME[c]}<small class="${(cnt[c] || 0) === 9 ? 'ok' : (cnt[c] || 0) > 9 ? 'over' : ''}">${cnt[c] || 0}/9</small></button>`).join('');
       prev.load(prevState(), '');
     }
-    const changed = () => { save(); paint(); $('#sverr').innerHTML = ''; $('#svres').innerHTML = ''; steps = null; };
-    const setCell = k => { if (k[1] === '4' || fl[k] === pick) return; fl[k] = pick; save(); paint(); $('#svres').innerHTML = ''; };
+    const sc = window.SmartCube, status = sc.status;
+    let live = false, connected = false, revision = 0;
+    function updateConnection() {
+      $('#svconnect').disabled = $('#svgan').disabled = status.connecting;
+      $('#svconnect').textContent = status.connected ? 'Ngắt kết nối' : '📡 Kết nối Smart Cube';
+      $('#svgan').style.display = status.connected ? 'none' : '';
+      $('#svlive').style.display = status.connected ? '' : 'none';
+      $('#svseed').style.display = status.connected && !live ? '' : 'none';
+      $('#svlive').textContent = live ? 'Tạm dừng' : 'Nhận nước xoay trực tiếp';
+      $('#svstatus').textContent = status.error || (status.connecting ? 'Đang kết nối…' : status.connected
+        ? status.name + ' · ' + (live ? 'Trực tiếp' : 'Đã tạm dừng') + ' · ' + status.moveCount + ' nước'
+        : 'Chưa kết nối');
+    }
+    function pauseLive() {
+      if (live) { live = false; updateConnection(); }
+    }
+    function changed(fromCube = false) {
+      revision++;
+      if (!fromCube) { pauseLive(); save(); }
+      if (P) { P.destroy(); activePlayers = activePlayers.filter(p => p !== P); P = null; }
+      paint(); $('#sverr').innerHTML = ''; $('#svres').innerHTML = ''; steps = null;
+    }
+    // WCA và CFOP khác nhau một phép xoay z2. Phép đổi này dùng được cả hai chiều.
+    function convertOrientation(state) {
+      if (status.orient !== 'wca') return state;
+      const flip = ([x,y,z]) => [-x,-y,z];
+      return state.map(s => ({p:flip(s.p), n:flip(s.n), home:flip(s.home), c:sc.remapMove(s.c,'cfop')}));
+    }
+    function syncCube(type) {
+      const fresh = status.connected && !connected;
+      connected = status.connected;
+      if (!connected) live = false;
+      if (fresh) live = true;
+      if (live && (fresh || type === 'move' || type === 'reset')) {
+        fl = SVR.toFacelets(convertOrientation(sc.state));
+        changed(true);
+      }
+      updateConnection();
+    }
+    $('#svconnect').onclick = () => status.connected ? sc.disconnect() : sc.connect();
+    $('#svgan').onclick = () => sc.connect({ganOnly:true});
+    $('#svlive').onclick = () => { live = !live; syncCube('reset'); };
+    $('#svseed').onclick = () => {
+      const r = SVR.fromFacelets(fl);
+      if (r.errors) {
+        paint(r.errors.flatMap(e => e.cells));
+        $('#sverr').textContent = r.errors.map(e => e.msg).join(' ');
+        return;
+      }
+      live = true;
+      sc.resetState(convertOrientation(r.state));
+    };
+    const setCell = k => { if (k[1] === '4' || fl[k] === pick) return; fl[k] = pick; changed(); };
     $('#svpal').addEventListener('click', e => { const b = e.target.closest('.sv-sw'); if (b) { pick = b.dataset.c; paint(); } });
     net.addEventListener('pointerdown', e => { const b = e.target.closest('.sv-c'); if (!b) return; painting = true; setCell(b.dataset.k); e.preventDefault(); });
     net.addEventListener('pointerover', e => { if (!painting) return; const b = e.target.closest('.sv-c'); if (b) setCell(b.dataset.k); });
@@ -1024,6 +1509,8 @@
     $('#svapply').onclick = applyScr;
     $('#svscr').addEventListener('keydown', e => { if (e.key === 'Enter') applyScr(); });
     $('#svgo').onclick = () => {
+      pauseLive();
+      const request = ++revision;
       const r = SVR.fromFacelets(fl);
       if (r.errors) {
         paint(r.errors.flatMap(e => e.cells));
@@ -1032,6 +1519,7 @@
       }
       $('#sverr').innerHTML = '<div class="sv-msg">⏳ Đang tìm lời giải…</div>';
       setTimeout(() => {
+        if (request !== revision) return;
         try { steps = SVR.solve(r.state); } catch (e) { $('#sverr').innerHTML = `<div class="sv-msg bad">${esc(e.message)}</div>`; return; }
         $('#sverr').innerHTML = '<div class="sv-msg ok">✓ Khối hợp lệ — lời giải ở bên dưới.</div>';
         showSteps(r.state);
@@ -1089,7 +1577,8 @@
         $('#svplay').textContent = P.playing ? '⏸ Dừng' : P.index >= total ? '↻ Xem lại' : '▶ Chạy bước';
         $('#svinfo').textContent = P.index >= total ? 'Hoàn thành — khối đã được giải! 🎉' : `Nước ${P.index}/${total} · đang ở bước ${cur + 1}: ${steps[cur].title}`;
       };
-      P = new R.Player($('#svp'), { size: 330, onChange: upd });
+      if (P) P.destroy();
+      P = regPlayer(new R.Player($('#svp'), { size: 330, onChange: upd }));
       P.load(start, all);
       const playStep = () => {
         if (P.playing) { P.pause(); return; }
@@ -1115,7 +1604,9 @@
       upd();
     }
     paint();
-    stopHero = () => { document.removeEventListener('pointerup', stopPaint); };
+    const off = sc.on(syncCube);
+    syncCube('status');
+    stopHero = () => { revision++; off(); document.removeEventListener('pointerup', stopPaint); };
   }
 
   function renderPractice() {

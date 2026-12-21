@@ -8,7 +8,7 @@
   const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 
   /* ---------- dữ liệu ---------- */
-  const db = (() => { try { const o = JSON.parse(localStorage.getItem(KEY) || '{}'); return { solves: Array.isArray(o.solves) ? o.solves : [], insp: !!o.insp, pz: PUZ[o.pz] ? o.pz : '3x3' }; } catch (e) { return { solves: [], insp: false, pz: '3x3' }; } })();
+  const db = (() => { try { const o = JSON.parse(localStorage.getItem(KEY) || '{}'); return { solves: Array.isArray(o.solves) ? o.solves : [], insp: !!o.insp, pz: PUZ[o.pz] ? o.pz : '3x3', sm: !!o.sm, smDev: o.smDev || '', scAuto: o.scAuto !== false }; } catch (e) { return { solves: [], insp: false, pz: '3x3', sm: false, smDev: '', scAuto: true }; } })();
   const save = () => { try { localStorage.setItem(KEY, JSON.stringify(db)); } catch (e) { /* bỏ qua */ } };
 
   /* ---------- xáo trộn (WCA notation, random-move) ---------- */
@@ -38,14 +38,20 @@
   };
   const fmtSolve = s => s.p === -1 ? 'DNF' + ' (' + fmt(s.t) + ')' : fmt(val(s)) + (s.p ? '+' : '');
   // trung bình kiểu WCA: bỏ 5% tốt nhất và tệ nhất (ao5, ao12: mỗi đầu 1 lượt)
-  function avg(list) {
-    const n = list.length; if (!n) return null;
-    const trim = n <= 3 ? 0 : Math.ceil(n * 0.05), v = list.map(val).sort((a, b) => a - b).slice(trim, n - trim);
-    if (v.some(x => x === Infinity)) return Infinity;
-    return v.reduce((a, b) => a + b, 0) / v.length;
+  function avgVals(vals, start, n) {
+    if (!n) return null;
+    const trim = n <= 3 ? 0 : Math.ceil(n * 0.05);
+    const v = vals.slice(start, start + n).sort((a, b) => a - b);
+    let sum = 0;
+    for (let i = trim; i < n - trim; i++) {
+      if (v[i] === Infinity) return Infinity;
+      sum += v[i];
+    }
+    return sum / (n - 2 * trim);
   }
-  const aoAt = (list, i, n) => i + 1 >= n ? avg(list.slice(i + 1 - n, i + 1)) : null;
-  function bestAo(list, n) { let b = null; for (let i = n - 1; i < list.length; i++) { const a = aoAt(list, i, n); if (a != null && (b == null || a < b)) b = a; } return b; }
+  function avg(list) { return avgVals(list.map(val), 0, list.length); }
+  const aoAtVals = (vals, i, n) => i + 1 >= n ? avgVals(vals, i + 1 - n, n) : null;
+  function bestAoVals(vals, n) { let b = null; for (let i = n - 1; i < vals.length; i++) { const a = aoAtVals(vals, i, n); if (a != null && (b == null || a < b)) b = a; } return b; }
   const two = n => String(n).padStart(2, '0');
   const fmtDate = d => { const x = new Date(d); return `${two(x.getDate())}/${two(x.getMonth() + 1)}/${x.getFullYear()} ${two(x.getHours())}:${two(x.getMinutes())}:${two(x.getSeconds())}`; };
 
@@ -55,7 +61,12 @@
     opts = opts || {};
     if (active) active.destroy();
     const full = !!opts.full;
-    let scr = scramble(db.pz), phase = 'idle', t0 = 0, raf = 0, holdTimer = 0, inspT0 = 0, inspPen = 0, keyHeld = false, sel = null;
+    let scr = scramble(db.pz), phase = 'idle', t0 = 0, raf = 0, holdTimer = 0, inspT0 = 0, inspPen = 0, keyHeld = false, sel = null, histLimit = 100;
+    const listWithIdx = () => {
+      const out = [];
+      for (let i = 0; i < db.solves.length; i++) { const s = db.solves[i]; if ((s.z || '3x3') === db.pz) out.push({ s, idx: i }); }
+      return out;
+    };
     const list = () => db.solves.filter(s => (s.z || '3x3') === db.pz);
 
     el.innerHTML = `<div class="tm ${full ? 'tm-full' : ''}">
@@ -63,15 +74,33 @@
         <h2 class="tm-title">⏱ Bấm giờ</h2>
         <div class="tm-pz">${Object.keys(PUZ).map(k => `<button data-pz="${k}">${k.replace('x', '×')}</button>`).join('')}</div>
         <label class="tm-opt"><input type="checkbox" id="tminsp"> Quan sát 15s</label>
+        <div class="tm-hw">
+          ${root.Stackmat ? '<button class="btn sm tm-smbtn" id="tmsm" title="Dùng timer SpeedStacks (G5, G4, Pro…) cắm dây vào cổng micro / line-in">🔌 Speed Stack</button>' : ''}
+          ${root.BtTimer ? '<button class="btn sm tm-btbtn" id="tmbt" title="Kết nối Bluetooth Timer (GAN Smart Timer, GAN Halo, QiYi Smart Timer)">📶 BT Timer</button>' : ''}
+          ${root.SmartCube ? '<button class="btn sm tm-scbtn" id="tmsc" title="Kết nối Smart Cube Bluetooth (GAN, Giiker, GoCube, QiYi, MoYu) — ghi trực tiếp nước đi">🧊 Smart Cube</button>' : ''}
+        </div>
       </div>
+      <div class="tm-smbar" id="tmsmbar" hidden><span class="tm-smst" id="tmsmst"></span>
+        <label>Cổng vào <select id="tmsmdev"><option value="">Mặc định</option></select></label>
+        <button class="btn sm" id="tmsmhelp">Cách nối dây</button></div>
+      <div class="tm-smbar" id="tmbtbar" hidden><span class="tm-smst" id="tmbtst"></span>
+        <button class="btn sm" id="tmbthelp">Hướng dẫn</button>
+        <button class="btn sm" id="tmbtdc">Ngắt kết nối</button></div>
+      <div class="tm-smbar" id="tmscbar" hidden><span class="tm-smst" id="tmscst"></span>
+        <label><input type="checkbox" id="tmscauto"> Tự bấm giờ khi xoay</label>
+        <button class="btn sm" id="tmscarm" title="Chờ nước xoay đầu tiên trên Smart Cube để tự động bắt đầu đếm giờ">▶ Chờ xoay</button>
+        <button class="btn sm" id="tmscsync" title="Đặt trạng thái khối ảo về đã giải">↺ Đã giải</button>
+        <a class="btn sm" href="#/3x3/smart" style="text-decoration:none">🧊 Mở Smart Cube</a>
+        <button class="btn sm" id="tmscdc">Ngắt</button></div>
       <div class="tm-scr"><code id="tmscr"></code><span class="tm-scrbtns"><button class="btn sm" id="tmnext" title="Xáo trộn khác">↻ Mới</button></span></div>
+      <div class="tm-sc-live" id="tmsclive" hidden></div>
       <div class="tm-main">
         <div class="tm-pad" id="tmpad" tabindex="0" aria-label="Vùng bấm giờ">
           <div class="tm-time" id="tmtime">0.00</div>
           <div class="tm-hint" id="tmhint"></div>
           <div class="tm-last" id="tmlast"></div>
         </div>
-        <div class="tm-preview" title="Khối sau khi xáo trộn (mặt trước và mặt sau)"><canvas id="tmcv1"></canvas><canvas id="tmcv2"></canvas></div>
+        <div class="tm-preview" id="tmprev" title="Khối sau khi xáo trộn (mặt trước và mặt sau)"><canvas id="tmcv1"></canvas><canvas id="tmcv2"></canvas></div>
       </div>
       <div class="tm-stats" id="tmstats"></div>
       <div class="tm-hist" id="tmhist"></div>
@@ -81,23 +110,43 @@
     $('#tminsp').checked = db.insp;
     $('#tminsp').onchange = e => { db.insp = e.target.checked; save(); setHint(); e.target.blur(); };
     const isTouch = matchMedia('(pointer: coarse)').matches;
-    const setHint = () => { hint.textContent = phase !== 'idle' ? '' : (isTouch ? 'Chạm giữ vùng này, thả tay để bắt đầu' : 'Giữ phím Space rồi thả để bắt đầu · bấm phím bất kỳ để dừng') + (db.insp ? ' (có 15 giây quan sát)' : ''); };
+    const SM = root.Stackmat, BT = root.BtTimer, SC = root.SmartCube;
+    const smOn = () => !!(SM && db.sm);
+    const btOn = () => !!(BT && BT.status.connected);
+    const scOn = () => !!(SC && SC.status.connected);
+    const setHint = () => {
+      if (phase === 'scwait') { hint.textContent = '🧊 Đang chờ — xoay bất kỳ mặt nào trên Smart Cube để bắt đầu bấm giờ (tự dừng khi giải xong)'; return; }
+      if (phase !== 'idle') { hint.textContent = ''; return; }
+      if (btOn()) { hint.textContent = (db.insp ? 'Bấm Space (hoặc chạm vào đây) để quan sát 15s · ' : '') + 'Đặt 2 tay lên Bluetooth Timer, đèn xanh thì nhấc tay để chạy'; return; }
+      if (smOn()) { hint.textContent = (db.insp ? 'Bấm Space (hoặc chạm vào đây) để bắt đầu 15 giây quan sát · ' : '') + 'Đặt 2 tay lên Speed Stack, đèn xanh thì nhấc tay để bắt đầu'; return; }
+      hint.textContent = (isTouch ? 'Chạm giữ vùng này, thả tay để bắt đầu' : 'Giữ phím Space rồi thả để bắt đầu · bấm phím bất kỳ để dừng') + (db.insp ? ' (có 15 giây quan sát)' : '') + (scOn() && db.scAuto && db.pz === '3x3' ? ' · Smart Cube tự dừng khi giải xong' : '');
+    };
 
     function drawScr() {
       $('#tmscr').textContent = scr;
       el.querySelectorAll('[data-pz]').forEach(b => b.classList.toggle('on', b.dataset.pz === db.pz));
-      const st = stateOf(db.pz, scr), N = PUZ[db.pz].N, D = Math.PI / 180;
+      drawPreview();
+    }
+    function drawPreview() {
+      const liveCube = scOn() && db.pz === '3x3';
+      const prevEl = $('#tmprev');
+      if (prevEl) prevEl.title = liveCube ? 'Smart Cube trực tiếp (mặt trước và mặt sau)' : 'Khối sau khi xáo trộn (mặt trước và mặt sau)';
+      const st = liveCube ? SC.state : stateOf(db.pz, scr);
+      const N = PUZ[db.pz].N, D = Math.PI / 180;
+      const colorFn = liveCube && SC.status.orient === 'wca' ? s => SC.WCA_COLORS[s.c] : undefined;
       [['#tmcv1', -38, 30], ['#tmcv2', 142, -30]].forEach(([id, yaw, pitch]) => {
-        const ctx = R.setupCanvas($(id), 120, 110);
-        R.drawCube(ctx, st, { cx: 60, cy: 56, scale: 110 * 0.2, persp: 9, yaw: yaw * D, pitch: pitch * D, N });
+        const cv = $(id); if (!cv) return;
+        const ctx = R.setupCanvas(cv, 120, 110);
+        R.drawCube(ctx, st, { cx: 60, cy: 56, scale: 110 * 0.2, persp: 9, yaw: yaw * D, pitch: pitch * D, N, colorFn });
       });
     }
     function newScr() { scr = scramble(db.pz); drawScr(); }
     $('#tmnext').onclick = () => { if (phase === 'idle') newScr(); };
-    el.querySelectorAll('[data-pz]').forEach(b => b.onclick = () => { if (phase !== 'idle') return; db.pz = b.dataset.pz; save(); sel = null; newScr(); drawStats(); });
+    el.querySelectorAll('[data-pz]').forEach(b => b.onclick = () => { if (phase !== 'idle') return; db.pz = b.dataset.pz; save(); sel = null; histLimit = 100; newScr(); drawStats(); scBar(); });
 
     /* --- trạng thái bấm giờ --- */
     const setPhase = p => {
+      if (p === phase && pad.dataset.ph === p) return;
       phase = p; pad.dataset.ph = p;
       document.body.classList.toggle('timing', p === 'running' || p === 'inspect' || p === 'ihold' || p === 'iready');
       setHint();
@@ -130,21 +179,212 @@
       } else if (phase === 'hold') { setPhase('idle'); }
       else if (phase === 'ihold') setPhase('inspect');
     }
-    function start(pen) { inspPen = pen; t0 = performance.now(); setPhase('running'); cancelAnimationFrame(raf); raf = requestAnimationFrame(tick); }
-    function stop() {
-      const t = Math.round(performance.now() - t0); cancelAnimationFrame(raf);
+    let solveMoves = [];
+    function start(pen) { solveMoves = []; inspPen = pen; t0 = performance.now(); setPhase('running'); cancelAnimationFrame(raf); raf = requestAnimationFrame(tick); }
+    function stop(tm) { // tm: thời gian chính xác do Speed Stack / BT Timer gửi về
+      const t = typeof tm === 'number' ? tm : Math.round(performance.now() - t0); cancelAnimationFrame(raf);
       const prevBest = Math.min(...list().map(val));
       const s = { t, p: inspPen, s: scr, d: Date.now(), z: db.pz };
+      if (solveMoves.length && db.pz === '3x3') s.m = solveMoves.join(' ');
+      solveMoves = [];
       db.solves.push(s); save();
       setPhase('idle'); timeEl.textContent = fmtSolve(s);
-      $('#tmlast').innerHTML = val(s) < prevBest && list().length > 1 ? '<span class="tm-pb">🎉 Kỷ lục mới!</span>' : '';
+      const tps = s.m && t > 0 ? ` · <span>${s.m.split(' ').length} nước (${(s.m.split(' ').length / (t / 1000)).toFixed(2)} TPS)</span>` : '';
+      $('#tmlast').innerHTML = (val(s) < prevBest && list().length > 1 ? '<span class="tm-pb">🎉 Kỷ lục mới!</span>' : '') + (tps ? `<span class="tm-scinfo">${tps}</span>` : '');
       sel = s; newScr(); drawStats();
     }
-    function cancel() { clearTimeout(holdTimer); cancelAnimationFrame(raf); setPhase('idle'); timeEl.textContent = '0.00'; }
+    function cancel() { clearTimeout(holdTimer); cancelAnimationFrame(raf); smRun = false; btRun = false; solveMoves = []; setPhase('idle'); timeEl.textContent = '0.00'; }
+
+    /* --- Speed Stack (Stackmat) qua dây cắm: thời gian lấy thẳng từ timer --- */
+    let smRun = false, smPrev = '', smOff = null, smDevDone = false;
+    const inInsp = () => phase === 'inspect' || phase === 'ihold' || phase === 'iready';
+    function smPacket(p) {
+      const st = p.status, prev = smPrev; smPrev = st;
+      if (st === ' ') { // timer đang chạy
+        if (phase !== 'running') {
+          // chỉ bắt đầu lượt mới khi thấy timer vừa xuất phát (tránh bắt giữa chừng lúc mới cắm dây)
+          if (!(prev && 'ACLRI'.includes(prev)) && p.time > 1000) return;
+          let pen = 0; if (inInsp()) { const e = (performance.now() - inspT0) / 1000; pen = e >= 17 ? -1 : e >= 15 ? 2000 : 0; }
+          inspPen = pen; smRun = true; setPhase('running'); cancelAnimationFrame(raf); raf = requestAnimationFrame(tick);
+        }
+        t0 = performance.now() - p.time; // đồng bộ lại theo từng gói, hiển thị mượt giữa các gói
+        return;
+      }
+      if (st === 'S') { if (phase === 'running' && smRun) { smRun = false; stop(p.time); } return; }
+      if (phase === 'running') return;
+      const insp = inInsp();
+      if (st === 'A') { setPhase(insp ? 'iready' : 'ready'); if (!insp) timeEl.textContent = '0.00'; }
+      else if (st === 'C' || st === 'L' || st === 'R') setPhase(insp ? 'ihold' : 'hold');
+      else if (st === 'I') setPhase(insp ? 'inspect' : 'idle');
+    }
+    function smBar() {
+      const btn = $('#tmsm'); if (!btn) return;
+      const st = SM.status, bar = $('#tmsmbar'), el2 = $('#tmsmst');
+      btn.classList.toggle('on', !!db.sm); bar.hidden = !db.sm; setHint();
+      if (!db.sm) return;
+      const [cls, txt] = st.error ? ['bad', st.error] : !st.on ? ['wait', 'Đang mở cổng âm thanh…'] : st.signal ? ['ok', 'Đã kết nối Speed Stack'] : ['wait', 'Đang chờ tín hiệu — bật timer và cắm dây vào cổng micro'];
+      el2.className = 'tm-smst ' + cls; el2.textContent = txt;
+      if (st.on && !smDevDone) { smDevDone = true; smDevices(); } // tên cổng chỉ đọc được sau khi đã cho phép micro
+    }
+    async function smDevices() {
+      const ds = await SM.devices();
+      if (active !== api) return;
+      const sel = $('#tmsmdev'); if (!sel) return;
+      sel.innerHTML = '<option value="">Mặc định</option>' + ds.filter(d => d.deviceId && d.deviceId !== 'default').map((d, i) => `<option value="${esc(d.deviceId)}">${esc(d.label || 'Cổng vào ' + (i + 1))}</option>`).join('');
+      sel.value = ds.some(d => d.deviceId === db.smDev) ? db.smDev : '';
+    }
+    if (SM) {
+      smOff = SM.on((type, p) => { if (type === 'packet') smPacket(p); else smBar(); });
+      $('#tmsm').onclick = e => { e.currentTarget.blur(); if (phase === 'running') return; db.sm = !db.sm; save(); if (db.sm) { if (BT && BT.status.connected) BT.disconnect(); SM.start(db.smDev); } else { SM.stop(); cancel(); } smBar(); };
+      $('#tmsmdev').onchange = e => { db.smDev = e.target.value; save(); SM.start(db.smDev); };
+      $('#tmsmhelp').onclick = () => alert('Nối Speed Stack G5 với máy tính:\n\n' +
+        '1. Dùng dây data 3.5 mm của SpeedStacks (hoặc dây âm thanh 3.5 mm đực–đực) cắm từ cổng data của timer vào cổng MICRO / LINE-IN của máy tính.\n' +
+        '   • Laptop chỉ có 1 lỗ tai nghe (combo 4 khấc): cần thêm bộ chia tai nghe/micro, cắm vào nhánh MIC.\n' +
+        '   • Máy không có lỗ mic: dùng card âm thanh USB có cổng mic.\n' +
+        '2. Bật timer. Thanh trạng thái sẽ báo "Đã kết nối Speed Stack" khi nhận được tín hiệu.\n' +
+        '3. Nếu vẫn "Đang chờ tín hiệu": chọn đúng "Cổng vào" ở bên cạnh, tắt các hiệu ứng micro (khử ồn) trong cài đặt âm thanh, tăng âm lượng micro, và kiểm tra Windows cho phép ứng dụng dùng micro (Cài đặt → Quyền riêng tư → Micro).\n\n' +
+        'Cách dùng: đặt 2 tay lên timer, chờ đèn xanh rồi nhấc tay để chạy; đặt tay xuống để dừng — thời gian (đến 1/1000 giây) được ghi tự động. Bấm Reset trên timer trước lượt kế tiếp.');
+      smBar(); if (db.sm) SM.start(db.smDev);
+    }
+
+    /* --- Bluetooth Timer (GAN Smart Timer / GAN Halo / QiYi Smart Timer) --- */
+    let btRun = false, btOff = null;
+    function btEvent(ev) {
+      if (!ev) return;
+      const st = ev.state;
+      if (st === 'disconnect') { if (btRun) cancel(); btBar(); return; }
+      if (st === 'running') {
+        if (phase !== 'running') {
+          let pen = 0; if (inInsp()) { const e = (performance.now() - inspT0) / 1000; pen = e >= 17 ? -1 : e >= 15 ? 2000 : 0; }
+          btRun = true; start(pen);
+        }
+        return;
+      }
+      if (st === 'stopped') {
+        if (phase === 'running' && btRun) { btRun = false; stop(typeof ev.time === 'number' && ev.time > 0 ? ev.time : undefined); }
+        return;
+      }
+      if (phase === 'running') return;
+      const insp = inInsp();
+      if (st === 'ready') { setPhase(insp ? 'iready' : 'ready'); if (!insp) timeEl.textContent = '0.00'; }
+      else if (st === 'hands') setPhase(insp ? 'ihold' : 'hold');
+      else if (st === 'hands_off' || st === 'reset' || st === 'idle' || st === 'finished') setPhase(insp ? 'inspect' : 'idle');
+      else if (st === 'inspect' && phase === 'idle') { inspT0 = performance.now(); setPhase('inspect'); cancelAnimationFrame(raf); raf = requestAnimationFrame(tick); }
+    }
+    function btBar() {
+      const btn = $('#tmbt'); if (!btn || !BT) return;
+      const st = BT.status, bar = $('#tmbtbar'), el2 = $('#tmbtst');
+      const show = st.connecting || st.connected || !!st.error;
+      btn.classList.toggle('on', st.connected || st.connecting);
+      bar.hidden = !show;
+      setHint();
+      if (!show) return;
+      const [cls, txt] = st.error ? ['bad', st.error] : st.connecting ? ['wait', 'Đang kết nối Bluetooth Timer…'] : ['ok', 'Đã kết nối ' + (st.name || 'Bluetooth Timer')];
+      el2.className = 'tm-smst ' + cls; el2.textContent = txt;
+      $('#tmbtdc').hidden = !st.connected;
+    }
+    if (BT) {
+      btOff = BT.on((type, data) => { if (type === 'event') btEvent(data); else btBar(); });
+      $('#tmbt').onclick = e => {
+        e.currentTarget.blur();
+        if (phase === 'running') return;
+        if (BT.status.connected || BT.status.connecting) { BT.disconnect(); return; }
+        if (db.sm && SM) { db.sm = false; save(); SM.stop(); smBar(); }
+        BT.connect();
+      };
+      $('#tmbtdc').onclick = () => { BT.disconnect(); cancel(); };
+      $('#tmbthelp').onclick = () => alert('Kết nối Bluetooth Timer (GAN Smart Timer, GAN Halo, QiYi Smart Timer):\n\n' +
+        '1. Bật Bluetooth trên máy tính / điện thoại và bật nguồn timer.\n' +
+        '2. Đóng các app khác đang giữ kết nối với timer (vd CubeStation, QiYi Smart Player).\n' +
+        '3. Bấm nút "📶 BT Timer" và chọn tên timer trong danh sách.\n' +
+        '4. Đặt 2 tay lên timer, chờ đèn xanh rồi nhấc tay để chạy — thời gian chính xác tới 1/1000 giây được ghi tự động.\n\n' +
+        'Lưu ý: Trình duyệt web hỗ trợ Chrome / Edge (Windows, macOS, Android) hoặc Bluefy (iPhone). App desktop hỗ trợ trực tiếp.');
+      btBar();
+    }
+
+    /* --- Smart Cube Bluetooth (ghi trực tiếp chuyển động khối) --- */
+    let scOff = null;
+    function scBar() {
+      const btn = $('#tmsc'); if (!btn || !SC) return;
+      const st = SC.status, bar = $('#tmscbar'), el2 = $('#tmscst'), live = $('#tmsclive');
+      const show = st.connecting || st.connected || !!st.error;
+      btn.classList.toggle('on', st.connected || st.connecting);
+      bar.hidden = !show;
+      live.hidden = !(st.connected && db.pz === '3x3');
+      setHint();
+      if (show) {
+        const bat = st.battery != null ? ` · 🔋${st.battery}%` : '';
+        const [cls, txt] = st.error ? ['bad', st.error] : st.connecting ? ['wait', 'Đang kết nối Smart Cube…'] : ['ok', `Smart Cube: ${st.name} (${st.protocol})${bat}`];
+        el2.className = 'tm-smst ' + cls; el2.textContent = txt;
+        $('#tmscdc').hidden = !st.connected;
+        $('#tmscauto').checked = db.scAuto;
+        $('#tmscarm').hidden = !(st.connected && db.pz === '3x3' && !smOn() && !btOn());
+      }
+      if (st.connected && db.pz === '3x3') updateScLive();
+      drawPreview();
+    }
+    function updateScLive() {
+      const live = $('#tmsclive'); if (!live || !scOn() || db.pz !== '3x3') return;
+      const recent = (phase === 'running' ? solveMoves : SC.history.map(x => x.move)).slice(-20);
+      const badge = SC.status.solved ? '<span class="sc-badge ok">Đã giải ✓</span>' : '<span class="sc-badge">Đang xoay</span>';
+      live.innerHTML = `${badge} <b>${phase === 'running' ? solveMoves.length : SC.status.moveCount} nước</b> <code>${esc(recent.join(' ') || 'Xoay khối Smart Cube để xem trực tiếp…')}</code>`;
+    }
+    function onScMove(rec) {
+      if (db.pz === '3x3') {
+        drawPreview();
+        if (phase === 'running') {
+          solveMoves.push(rec.move);
+          updateScLive();
+          if (db.scAuto && !smOn() && !btOn() && rec.solved) { stop(); return; }
+        } else if (db.scAuto && !smOn() && !btOn()) {
+          if (phase === 'scwait') {
+            start(0);
+            solveMoves.push(rec.move);
+          } else if (inInsp()) {
+            const e = (performance.now() - inspT0) / 1000;
+            start(e >= 17 ? -1 : e >= 15 ? 2000 : 0);
+            solveMoves.push(rec.move);
+          }
+        }
+        updateScLive();
+      }
+    }
+    if (SC) {
+      scOff = SC.on((type, data) => {
+        if (type === 'move') onScMove(data);
+        else if (type === 'reset') { drawPreview(); updateScLive(); }
+        else scBar();
+      });
+      $('#tmsc').onclick = e => {
+        e.currentTarget.blur();
+        if (SC.status.connected || SC.status.connecting) { SC.disconnect(); return; }
+        SC.connect();
+      };
+      $('#tmscauto').onchange = e => { db.scAuto = e.target.checked; save(); setHint(); e.target.blur(); };
+      $('#tmscarm').onclick = e => {
+        e.currentTarget.blur();
+        if (phase === 'running') return;
+        if (phase === 'scwait') { setPhase('idle'); return; }
+        timeEl.textContent = '0.00';
+        setPhase('scwait');
+      };
+      $('#tmscsync').onclick = e => { e.currentTarget.blur(); SC.resetState(); };
+      $('#tmscdc').onclick = () => SC.disconnect();
+      scBar();
+    }
 
     // bàn phím
+    const hwTimerOn = () => smOn() || btOn();
     const blocked = e => { const m = document.getElementById('modal'); return (m && !m.classList.contains('hidden')) || /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName); };
+    // dùng Speed Stack / BT Timer: timer vật lý quyết định bắt đầu/dừng; Space/chạm chỉ để mở 15s quan sát, Esc để huỷ
+    const smInsp = () => { if (db.insp && phase === 'idle') { inspT0 = performance.now(); setPhase('inspect'); cancelAnimationFrame(raf); raf = requestAnimationFrame(tick); } };
     const onDown = e => {
+      if (hwTimerOn()) {
+        if (blocked(e)) return;
+        if (e.key === 'Escape' && phase !== 'idle') { cancel(); return; }
+        if (e.key === ' ') { e.preventDefault(); if (!e.repeat) smInsp(); }
+        return;
+      }
       if (phase === 'running') { if (/^(Shift|Control|Alt|Meta)$/.test(e.key)) return; e.preventDefault(); keyHeld = true; stop(); return; }
       if (blocked(e)) return;
       if (e.key === 'Escape' && phase !== 'idle') { cancel(); return; }
@@ -152,11 +392,11 @@
       e.preventDefault(); if (e.repeat || keyHeld) return;
       keyHeld = true; press();
     };
-    const onUp = e => { if (!keyHeld) return; keyHeld = false; if (e.key === ' ') e.preventDefault(); release(); };
+    const onUp = e => { if (!keyHeld || hwTimerOn()) { keyHeld = false; return; } keyHeld = false; if (e.key === ' ') e.preventDefault(); release(); };
     // chạm / chuột: giữ trên vùng bấm giờ; khi đang chạy, chạm bất kỳ đâu để dừng
-    const onPadDown = e => { if (e.button > 0) return; e.preventDefault(); if (phase === 'running') return stop(); try { pad.setPointerCapture(e.pointerId); } catch (x) { /* bỏ qua */ } press(); };
-    const onPadUp = e => { e.preventDefault(); release(); };
-    const onDocDown = e => { if (phase === 'running' && !pad.contains(e.target)) { e.preventDefault(); stop(); } };
+    const onPadDown = e => { if (e.button > 0) return; e.preventDefault(); if (hwTimerOn()) return smInsp(); if (phase === 'running') return stop(); try { pad.setPointerCapture(e.pointerId); } catch (x) { /* bỏ qua */ } press(); };
+    const onPadUp = e => { e.preventDefault(); if (!hwTimerOn()) release(); };
+    const onDocDown = e => { if (phase === 'running' && !hwTimerOn() && !pad.contains(e.target)) { e.preventDefault(); stop(); } };
     document.addEventListener('keydown', onDown); document.addEventListener('keyup', onUp);
     pad.addEventListener('pointerdown', onPadDown); pad.addEventListener('pointerup', onPadUp); pad.addEventListener('pointercancel', onPadUp);
     document.addEventListener('pointerdown', onDocDown, true);
@@ -164,34 +404,42 @@
 
     /* --- thống kê + lịch sử --- */
     function drawStats() {
-      const L = list(), n = L.length, last = L[n - 1];
+      const items = listWithIdx(), n = items.length, last = n ? items[n - 1].s : null;
+      const vals = items.map(x => val(x.s));
       const row = (name, cur, best) => `<tr><th>${name}</th><td>${fmt(cur)}</td><td>${fmt(best)}</td></tr>`;
-      const valid = L.filter(s => s.p !== -1);
+      let validCnt = 0, validSum = 0, bestSingle = Infinity;
+      for (let i = 0; i < n; i++) {
+        const v = vals[i];
+        if (v < bestSingle) bestSingle = v;
+        if (v !== Infinity) { validCnt++; validSum += v; }
+      }
       $('#tmstats').innerHTML = `<table><thead><tr><th></th><th>Hiện tại</th><th>Tốt nhất</th></tr></thead><tbody>
-        ${row('Đơn', last ? val(last) : null, n ? Math.min(...L.map(val)) : null)}
-        ${row('ao5', aoAt(L, n - 1, 5), bestAo(L, 5))}
-        ${row('ao12', aoAt(L, n - 1, 12), bestAo(L, 12))}
-        ${full ? row('ao50', aoAt(L, n - 1, 50), bestAo(L, 50)) + row('ao100', aoAt(L, n - 1, 100), bestAo(L, 100)) : ''}
+        ${row('Đơn', last ? val(last) : null, n ? bestSingle : null)}
+        ${row('ao5', aoAtVals(vals, n - 1, 5), bestAoVals(vals, 5))}
+        ${row('ao12', aoAtVals(vals, n - 1, 12), bestAoVals(vals, 12))}
+        ${full ? row('ao50', aoAtVals(vals, n - 1, 50), bestAoVals(vals, 50)) + row('ao100', aoAtVals(vals, n - 1, 100), bestAoVals(vals, 100)) : ''}
         </tbody></table>
-        <div class="tm-sum"><span>Số lượt: <b>${n}</b>${n - valid.length ? ` (${n - valid.length} DNF)` : ''}</span><span>Trung bình: <b>${fmt(valid.length ? valid.reduce((a, s) => a + val(s), 0) / valid.length : null)}</b></span></div>`;
-      drawHist();
+        <div class="tm-sum"><span>Số lượt: <b>${n}</b>${n - validCnt ? ` (${n - validCnt} DNF)` : ''}</span><span>Trung bình: <b>${fmt(validCnt ? validSum / validCnt : null)}</b></span></div>`;
+      drawHist(items, vals);
     }
-    function drawHist() {
-      const L = list(), show = full ? L.length : Math.min(L.length, 5);
-      if (!L.length) { $('#tmhist').innerHTML = '<p class="tm-empty">Chưa có lượt giải nào cho khối ' + db.pz.replace('x', '×') + '. Kết quả sẽ được lưu kèm ngày giờ trên thiết bị này.</p>'; return; }
+    function drawHist(items, vals) {
+      if (!items) { items = listWithIdx(); vals = items.map(x => val(x.s)); }
+      const n = items.length, show = full ? Math.min(n, histLimit) : Math.min(n, 5);
+      if (!n) { $('#tmhist').innerHTML = '<p class="tm-empty">Chưa có lượt giải nào cho khối ' + db.pz.replace('x', '×') + '. Kết quả sẽ được lưu kèm ngày giờ trên thiết bị này.</p>'; return; }
       const rows = [];
-      for (let i = L.length - 1; i >= L.length - show; i--) {
-        const s = L[i], a5 = aoAt(L, i, 5), on = s === sel;
-        rows.push(`<tr class="${on ? 'on' : ''}" data-i="${db.solves.indexOf(s)}"><td class="n">${i + 1}</td><td class="v ${s.p === -1 ? 'dnf' : ''}">${fmtSolve(s)}</td><td>${fmt(a5)}</td><td class="d">${fmtDate(s.d)}</td></tr>` +
-          (on ? `<tr class="tm-det"><td colspan="4"><div><code>${esc(s.s)}</code></div><div class="tm-acts">
+      for (let i = n - 1; i >= n - show; i--) {
+        const { s, idx } = items[i], a5 = aoAtVals(vals, i, 5), on = s === sel;
+        rows.push(`<tr class="${on ? 'on' : ''}" data-i="${idx}"><td class="n">${i + 1}</td><td class="v ${s.p === -1 ? 'dnf' : ''}">${fmtSolve(s)}</td><td>${fmt(a5)}</td><td class="d">${fmtDate(s.d)}</td></tr>` +
+          (on ? `<tr class="tm-det"><td colspan="4"><div><code>${esc(s.s)}</code></div>${s.m ? `<div class="tm-screc"><b>Smart Cube (${s.m.split(' ').length} nước${s.t > 0 ? ' · ' + (s.m.split(' ').length / (s.t / 1000)).toFixed(2) + ' TPS' : ''}):</b> <code>${esc(s.m)}</code></div>` : ''}<div class="tm-acts">
             <button class="btn sm ${!s.p ? 'on' : ''}" data-pen="0">OK</button><button class="btn sm ${s.p === 2000 ? 'on' : ''}" data-pen="2000">+2</button><button class="btn sm ${s.p === -1 ? 'on' : ''}" data-pen="-1">DNF</button>
             <button class="btn sm" data-del>🗑 Xoá</button></div></td></tr>` : ''));
       }
-      $('#tmhist').innerHTML = `<div class="tm-hhead"><b>Lịch sử ${db.pz.replace('x', '×')}</b>${full ? `<span><button class="btn sm" id="tmcsv">⬇ Xuất CSV</button> <button class="btn sm" id="tmclear">Xoá hết</button></span>` : L.length > show ? `<a href="#/timer">Xem tất cả ${L.length} lượt →</a>` : ''}</div>
-        <table class="tm-tbl"><thead><tr><th>#</th><th>Thời gian</th><th>ao5</th><th>Ngày giờ</th></tr></thead><tbody>${rows.join('')}</tbody></table>`;
+      $('#tmhist').innerHTML = `<div class="tm-hhead"><b>Lịch sử ${db.pz.replace('x', '×')}</b>${full ? `<span><button class="btn sm" id="tmcsv">⬇ Xuất CSV</button> <button class="btn sm" id="tmclear">Xoá hết</button></span>` : n > show ? `<a href="#/timer">Xem tất cả ${n} lượt →</a>` : ''}</div>
+        <table class="tm-tbl"><thead><tr><th>#</th><th>Thời gian</th><th>ao5</th><th>Ngày giờ</th></tr></thead><tbody>${rows.join('')}</tbody></table>${full && n > show ? `<div style="text-align:center;margin-top:8px"><button class="btn sm" id="tmmore">Xem thêm (${n - show} lượt nữa)</button></div>` : ''}`;
       $('#tmhist').onclick = e => {
+        if (e.target.id === 'tmmore') { histLimit += 100; drawHist(); return; }
         const pen = e.target.closest('[data-pen]'), del = e.target.closest('[data-del]'), tr = e.target.closest('tr[data-i]');
-        if (pen && sel) { sel.p = +pen.dataset.pen; save(); if (sel === list()[list().length - 1]) timeEl.textContent = fmtSolve(sel); drawStats(); return; }
+        if (pen && sel) { sel.p = +pen.dataset.pen; save(); const L = list(); if (sel === L[L.length - 1]) timeEl.textContent = fmtSolve(sel); drawStats(); return; }
         if (del && sel) { if (confirm('Xoá lượt ' + fmtSolve(sel) + ' (' + fmtDate(sel.d) + ')?')) { db.solves.splice(db.solves.indexOf(sel), 1); save(); sel = null; drawStats(); } return; }
         if (e.target.id === 'tmclear') { if (confirm('Xoá toàn bộ ' + list().length + ' lượt giải ' + db.pz + '? Không thể hoàn tác.')) { db.solves = db.solves.filter(s => (s.z || '3x3') !== db.pz); save(); sel = null; drawStats(); } return; }
         if (e.target.id === 'tmcsv') return exportCSV();
@@ -202,8 +450,9 @@
       const L = list(), lines = ['STT,Thời gian (giây),Phạt,Kết quả,Ngày giờ,Xáo trộn'];
       L.forEach((s, i) => lines.push([i + 1, (s.t / 1000).toFixed(2), s.p === -1 ? 'DNF' : s.p ? '+2' : '', fmtSolve(s), fmtDate(s.d), '"' + s.s + '"'].join(',')));
       const a = document.createElement('a');
-      a.href = URL.createObjectURL(new Blob(['﻿' + lines.join('\n')], { type: 'text/csv;charset=utf-8' }));
-      a.download = 'rubik-thanh-tich-' + db.pz + '.csv'; document.body.appendChild(a); a.click(); a.remove();
+      const url = URL.createObjectURL(new Blob(['\ufeff' + lines.join('\n')], { type: 'text/csv;charset=utf-8' }));
+      a.href = url; a.download = 'rubik-thanh-tich-' + db.pz + '.csv'; document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
     }
 
     setPhase('idle'); drawScr(); drawStats();
@@ -211,6 +460,9 @@
     const api = {
       destroy() {
         cancel(); document.body.classList.remove('timing');
+        if (smOff) { smOff(); SM.stop(); } // nhả micro khi rời trang bấm giờ
+        if (btOff) btOff();
+        if (scOff) scOff();
         document.removeEventListener('keydown', onDown); document.removeEventListener('keyup', onUp);
         document.removeEventListener('pointerdown', onDocDown, true);
         if (active === api) active = null;

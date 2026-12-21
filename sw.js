@@ -1,5 +1,5 @@
 /* Sinh tự động bởi tools/build-web.js */
-const CACHE = 'rubik-academy-19158116f2';
+const CACHE = 'rubik-academy-91c7368e51';
 const FILES = [
  "./",
  "index.html",
@@ -7,6 +7,7 @@ const FILES = [
  "css/style.css",
  "js/app.js",
  "js/bigcube.js",
+ "js/bluetooth.js",
  "js/cube.js",
  "js/data-basics.js",
  "js/data-big.js",
@@ -15,9 +16,11 @@ const FILES = [
  "js/data-special.js",
  "js/data-wv.js",
  "js/data-zbll.js",
+ "js/print.js",
  "js/pwa.js",
  "js/render.js",
  "js/solver.js",
+ "js/stackmat.js",
  "js/timer.js",
  "icons/icon-180.png",
  "icons/icon-192.png",

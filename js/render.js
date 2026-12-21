@@ -4,7 +4,24 @@
   const C = root.Cube;
   const NS = [[0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1], [1, 0, 0], [-1, 0, 0]];
   const GRAY = '#4b5160', BODY = '#14161b';
-  const tangents = n => n[0] !== 0 ? [[0, 1, 0], [0, 0, 1]] : n[1] !== 0 ? [[1, 0, 0], [0, 0, 1]] : [[1, 0, 0], [0, 1, 0]];
+  const TANGENTS = NS.map(n => n[0] !== 0 ? [[0, 1, 0], [0, 0, 1]] : n[1] !== 0 ? [[1, 0, 0], [0, 0, 1]] : [[1, 0, 0], [0, 1, 0]]);
+  const BODY_PTS = [-0.5, -0.5, 0.5, -0.5, 0.5, 0.5, -0.5, 0.5];
+  const nIdx = n => n[1] ? (n[1] > 0 ? 0 : 1) : n[2] ? (n[2] > 0 ? 2 : 3) : (n[0] > 0 ? 4 : 5);
+  const sKey = (x, y, z, ni) => ((x + 16) << 15) | ((y + 16) << 10) | ((z + 16) << 5) | ni;
+  const COORDS_CACHE = Object.create(null);
+  function coordsOf(NN) {
+    let cs = COORDS_CACHE[NN];
+    if (!cs) { cs = []; for (let i = 0; i < NN; i++) cs.push(NN === 3 ? i - 1 : 2 * i - (NN - 1)); COORDS_CACHE[NN] = cs; }
+    return cs;
+  }
+  function axisRotMat(k, a) {
+    const c = Math.cos(a), s = Math.sin(a), ic = 1 - c, kx = k[0], ky = k[1], kz = k[2];
+    return [
+      c + kx * kx * ic, kx * ky * ic - kz * s, kx * kz * ic + ky * s,
+      ky * kx * ic + kz * s, c + ky * ky * ic, ky * kz * ic - kx * s,
+      kz * kx * ic - ky * s, kz * ky * ic + kx * s, c + kz * kz * ic
+    ];
+  }
 
   /* ---- ma trận xoay 3x3 (hàng ưu tiên) ---- */
   function matFromYP(yaw, pitch) {
@@ -28,77 +45,113 @@
     return [...a, ...b, ...c];
   }
 
-  // sticker bo góc, dựng trong mặt phẳng của mặt (để phối cảnh làm méo đúng như thật, không dùng viền dày)
-  const STICKER = (() => {
-    const h = 0.43, r = 0.1, out = [];
+  // sticker bo góc, dựng trong mặt phẳng của mặt (mảng phẳng [a0, b0, a1, b1, ...] để tránh cấp phát khi vẽ)
+  const makeSticker = (h, r) => {
+    const out = [];
     [[1, 1], [-1, 1], [-1, -1], [1, -1]].forEach(([sa, sb], ci) => {
       for (let k = 0; k <= 4; k++) {
         const t = ci * Math.PI / 2 + k * Math.PI / 8;
-        out.push([sa * (h - r) + r * Math.cos(t), sb * (h - r) + r * Math.sin(t)]);
+        out.push(sa * (h - r) + r * Math.cos(t), sb * (h - r) + r * Math.sin(t));
       }
     });
-    return out;
-  })();
-
-  const STICKER_BIG = (() => {
-    const h = 0.44, r = 0.08, out = [];
-    [[1, 1], [-1, 1], [-1, -1], [1, -1]].forEach(([sa, sb], ci) => {
-      for (let k = 0; k <= 4; k++) {
-        const t = ci * Math.PI / 2 + k * Math.PI / 8;
-        out.push([sa * (h - r) + r * Math.cos(t), sb * (h - r) + r * Math.sin(t)]);
-      }
-    });
-    return out;
-  })();
+    return new Float64Array(out);
+  };
+  const STICKER = makeSticker(0.43, 0.1);
+  const STICKER_BIG = makeSticker(0.44, 0.08);
 
   /* o: {cx, cy, scale, yaw, pitch | mat, persp, colorFn, N, anim:{k, lay, angle}} */
   function drawCube(ctx, state, o) {
     const map = new Map();
-    for (const s of state) map.set(s.p.join(',') + '|' + s.n.join(','), s);
+    for (let i = 0; i < state.length; i++) {
+      const s = state[i];
+      map.set(sKey(s.p[0], s.p[1], s.p[2], nIdx(s.n)), s);
+    }
     const M = o.mat || matFromYP(o.yaw, o.pitch);
-    const view = v => [M[0] * v[0] + M[1] * v[1] + M[2] * v[2], M[3] * v[0] + M[4] * v[1] + M[5] * v[2], M[6] * v[0] + M[7] * v[1] + M[8] * v[2]];
-    const arot = (v, k, a) => {
-      const c = Math.cos(a), s = Math.sin(a), cr = C.cross(k, v), d = C.dot(k, v);
-      return [0, 1, 2].map(i => v[i] * c + cr[i] * s + k[i] * d * (1 - c));
-    };
+    const anim = o.anim;
+    const MR = anim ? matMul(M, axisRotMat(anim.k, anim.angle)) : M;
     const D = o.persp || 0; // khoảng cách camera (đơn vị = 1 khối con); 0 = chiếu song song
+    const NN = o.N || 3, cs = coordsOf(NN), kk = NN === 3 ? 1 : 3 / (2 * NN), uu = NN === 3 ? 1 : 3 / NN, stk0 = NN === 3 ? STICKER : STICKER_BIG;
+    const step = NN === 3 ? 1 : 2, lim = cs[cs.length - 1];
+    const halfU = uu * 0.5;
+    // tính sẵn pháp tuyến và vector tiếp tuyến (đã nhân uu) trong hệ toạ độ camera cho cả 6 hướng
+    const prepBasis = mat => NS.map((n, ni) => {
+      const [t1, t2] = TANGENTS[ni];
+      return {
+        nx: mat[0] * n[0] + mat[1] * n[1] + mat[2] * n[2],
+        ny: mat[3] * n[0] + mat[4] * n[1] + mat[5] * n[2],
+        nz: mat[6] * n[0] + mat[7] * n[1] + mat[8] * n[2],
+        t1x: (mat[0] * t1[0] + mat[1] * t1[1] + mat[2] * t1[2]) * uu,
+        t1y: (mat[3] * t1[0] + mat[4] * t1[1] + mat[5] * t1[2]) * uu,
+        t1z: (mat[6] * t1[0] + mat[7] * t1[1] + mat[8] * t1[2]) * uu,
+        t2x: (mat[0] * t2[0] + mat[1] * t2[1] + mat[2] * t2[2]) * uu,
+        t2y: (mat[3] * t2[0] + mat[4] * t2[1] + mat[5] * t2[2]) * uu,
+        t2z: (mat[6] * t2[0] + mat[7] * t2[1] + mat[8] * t2[2]) * uu
+      };
+    });
+    const basisS = prepBasis(M), basisM = anim ? prepBasis(MR) : basisS;
     const units = [];
-    // lưới ô con: khối 3×3 dùng toạ độ -1..1; khối N×N dùng toạ độ 2i-(N-1) và thu nhỏ để bề ngang vẫn = 3
-    const NN = o.N || 3, cs = [], kk = NN === 3 ? 1 : 3 / (2 * NN), uu = NN === 3 ? 1 : 3 / NN, stk0 = NN === 3 ? STICKER : STICKER_BIG;
-    for (let i = 0; i < NN; i++) cs.push(NN === 3 ? i - 1 : 2 * i - (NN - 1));
-    for (const x of cs) for (const y of cs) for (const z of cs) {
-      const p = [x, y, z];
-      const moving = o.anim && o.anim.lay(p);
-      for (const n of NS) {
-        const st = map.get(p.join(',') + '|' + n.join(','));
-        const ctr = [x * kk + n[0] * uu / 2, y * kk + n[1] * uu / 2, z * kk + n[2] * uu / 2];
-        const [t1, t2] = tangents(n);
-        const at = ([a, b]) => [0, 1, 2].map(i => ctr[i] + uu * (a * t1[i] + b * t2[i]));
-        let body = [[-.5, -.5], [.5, -.5], [.5, .5], [-.5, .5]].map(at);
-        let stk = st ? stk0.map(at) : null;
-        let c2 = ctr, n2 = n;
-        if (moving) {
-          const rr = q => arot(q, o.anim.k, o.anim.angle);
-          body = body.map(rr); if (stk) stk = stk.map(rr); c2 = rr(ctr); n2 = rr(n);
+    const pt = [0, 0, 0], nb = [0, 0, 0];
+    for (let xi = 0; xi < NN; xi++) {
+      const x = cs[xi], xk = x * kk; pt[0] = x;
+      for (let yi = 0; yi < NN; yi++) {
+        const y = cs[yi], yk = y * kk; pt[1] = y;
+        for (let zi = 0; zi < NN; zi++) {
+          const z = cs[zi], zk = z * kk; pt[2] = z;
+          const moving = anim ? !!anim.lay(pt) : false;
+          const mat = moving ? MR : M;
+          const bas = moving ? basisM : basisS;
+          for (let ni = 0; ni < 6; ni++) {
+            const n = NS[ni];
+            const nx = x + n[0] * step, ny = y + n[1] * step, nz = z + n[2] * step;
+            // mặt áp vào ô con khác: chỉ lộ khi 2 ô kề nhau khác trạng thái quay (tại mặt cắt khi đang xoay)
+            if (Math.abs(nx) <= lim && Math.abs(ny) <= lim && Math.abs(nz) <= lim) {
+              if (!anim) continue;
+              nb[0] = nx; nb[1] = ny; nb[2] = nz;
+              if (moving === !!anim.lay(nb)) continue;
+            }
+            const cx0 = xk + n[0] * halfU, cy0 = yk + n[1] * halfU, cz0 = zk + n[2] * halfU;
+            const vcx = mat[0] * cx0 + mat[1] * cy0 + mat[2] * cz0;
+            const vcy = mat[3] * cx0 + mat[4] * cy0 + mat[5] * cz0;
+            const vcz = mat[6] * cx0 + mat[7] * cy0 + mat[8] * cz0;
+            const b = bas[ni];
+            // ẩn mặt quay lưng về camera trước khi tính các đỉnh
+            const facing = D ? b.nx * -vcx + b.ny * -vcy + b.nz * (D - vcz) : b.nz;
+            if (facing <= 1e-3) continue;
+            const dz = D - vcz;
+            const depth = D ? -(vcx * vcx + vcy * vcy + dz * dz) : vcz;
+            units.push({ depth, vcx, vcy, vcz, b, st: map.get(sKey(x, y, z, ni)) });
+          }
         }
-        const vc = view(c2), vn = view(n2);
-        // ẩn mặt quay lưng về camera
-        const facing = D ? vn[0] * -vc[0] + vn[1] * -vc[1] + vn[2] * (D - vc[2]) : vn[2];
-        if (facing <= 1e-3) continue;
-        const depth = D ? -((vc[0] ** 2) + (vc[1] ** 2) + (D - vc[2]) ** 2) : vc[2];
-        units.push({ depth, body: body.map(view), stk: stk && stk.map(view), st });
       }
     }
     units.sort((a, b) => a.depth - b.depth);
-    const proj = v => { const f = D ? D / (D - v[2]) : 1; return [o.cx + v[0] * o.scale * f, o.cy - v[1] * o.scale * f]; };
-    const poly = pts => { ctx.beginPath(); pts.forEach((v, i) => { const [X, Y] = proj(v); i ? ctx.lineTo(X, Y) : ctx.moveTo(X, Y); }); ctx.closePath(); };
+    const ocx = o.cx, ocy = o.cy, sc = o.scale, bodyCol = o.body || BODY, colorFn = o.colorFn, mapColor = o.mapColor;
+    const drawPoly = (u, pts) => {
+      const b = u.b, vcx = u.vcx, vcy = u.vcy, vcz = u.vcz;
+      const t1x = b.t1x, t1y = b.t1y, t1z = b.t1z, t2x = b.t2x, t2y = b.t2y, t2z = b.t2z;
+      ctx.beginPath();
+      for (let i = 0; i < pts.length; i += 2) {
+        const a = pts[i], bb = pts[i + 1];
+        const vx = vcx + a * t1x + bb * t2x;
+        const vy = vcy + a * t1y + bb * t2y;
+        const vz = vcz + a * t1z + bb * t2z;
+        const f = D ? sc * D / (D - vz) : sc;
+        const X = ocx + vx * f, Y = ocy - vy * f;
+        if (i) ctx.lineTo(X, Y); else ctx.moveTo(X, Y);
+      }
+      ctx.closePath();
+    };
     ctx.lineJoin = 'round';
-    for (const u of units) {
-      poly(u.body);
-      ctx.fillStyle = BODY; ctx.strokeStyle = BODY; ctx.lineWidth = 1; ctx.fill(); ctx.stroke();
-      if (!u.stk) continue;
-      poly(u.stk);
-      ctx.fillStyle = o.colorFn ? o.colorFn(u.st) : C.FACE_COLORS[u.st.c];
+    ctx.strokeStyle = bodyCol;
+    ctx.lineWidth = 1;
+    for (let i = 0; i < units.length; i++) {
+      const u = units[i];
+      drawPoly(u, BODY_PTS);
+      ctx.fillStyle = bodyCol; ctx.fill(); ctx.stroke();
+      if (!u.st) continue;
+      drawPoly(u, stk0);
+      const col = colorFn ? colorFn(u.st) : C.FACE_COLORS[u.st.c];
+      ctx.fillStyle = mapColor ? mapColor(col) : col;
       ctx.fill();
     }
   }
@@ -144,13 +197,39 @@
     drawCube(ctx, state, { cx: w / 2, cy: h / 2 + 2, scale: h * 0.31, yaw: yawDeg * D2R, pitch: 30 * D2R, colorFn, N });
   }
 
+  /* ---------- Khối 3D dạng SVG (để in: nét, không vỡ) ----------
+     Dùng lại drawCube với một "context" ghi lại các đường vẽ thành <path>. */
+  function svgContext() {
+    const parts = []; let d = '', lastFill = null;
+    const f = v => Math.round(v * 100) / 100;
+    return { parts, lineJoin: 'round', fillStyle: '#000', strokeStyle: '#000', lineWidth: 1,
+      beginPath() { d = ''; }, moveTo(x, y) { d += 'M' + f(x) + ' ' + f(y); }, lineTo(x, y) { d += 'L' + f(x) + ' ' + f(y); }, closePath() { d += 'Z'; },
+      fill() { parts.push('<path d="' + d + '" fill="' + this.fillStyle + '"/>'); lastFill = d; },
+      stroke() { // thân khối: tô + viền cùng màu → gộp vào 1 path
+        if (lastFill === d) parts[parts.length - 1] = parts[parts.length - 1].replace('/>', ' stroke="' + this.strokeStyle + '" stroke-width="' + this.lineWidth + '" stroke-linejoin="round"/>');
+        else parts.push('<path d="' + d + '" fill="none" stroke="' + this.strokeStyle + '" stroke-width="' + this.lineWidth + '"/>');
+      }, clearRect() {}, setTransform() {} };
+  }
+  // màu cho giấy trắng: phần "làm nhạt" chuyển sang tông sáng thay vì tối
+  const LIGHT = Object.fromEntries(Object.entries(C.FACE_COLORS).map(([f, c]) => [f, mix(c, '#ffffff', 0.7)]));
+  const MUTED2LIGHT = Object.fromEntries(Object.entries(MUTED).map(([f, c]) => [c, LIGHT[f]]));
+  const printColor = c => MUTED2LIGHT[c] || (c === GRAY ? '#c9cdd4' : c);
+  function cubeSVG(state, o) {
+    const w = o.w || 200, h = o.h || 165, ctx = svgContext();
+    drawCube(ctx, state, { cx: w / 2, cy: h * 0.5, scale: h * 0.19, persp: 9, yaw: (o.yaw ?? -38) * D2R, pitch: (o.pitch ?? 30) * D2R,
+      colorFn: o.colorFn, N: o.N, body: o.body, mapColor: o.print ? printColor : undefined });
+    return '<svg viewBox="0 0 ' + w + ' ' + h + '" xmlns="http://www.w3.org/2000/svg" role="img">' + ctx.parts.join('') + '</svg>';
+  }
+
   /* ---------- Sơ đồ nhìn từ trên ---------- */
+  let svgUid = 0;
   function topViewSVG(state, mode, opts) { // mode: 'oll' (vàng/xám) | 'pll' (màu thật)
     const N = (opts && opts.N) || 3, ext = N === 3 ? 1 : N - 1, ix = v => (N === 3 ? v + 1 : (v + N - 1) / 2);
     const gap = N === 3 ? 2 : N === 4 ? 1.6 : 1.3, t = 8, g = 2, gw = 3 * 19 + 2 * 2, s = (gw - (N - 1) * gap) / N;
     const margin = 4, gx = margin + t + g, gy = gx, total = gw + 2 * (margin + t + g);
-    const colorOf = st => mode === 'oll' ? (st.c === 'U' ? '#ffd500' : '#3b4152')
-      : mode === 'f2l' ? (pairOf(opts && opts.slot, N)(st) ? C.FACE_COLORS[st.c] : MUTED[st.c]) : C.FACE_COLORS[st.c];
+    const OFF = opts && opts.print ? '#b9bec7' : '#3b4152';
+    const colorOf = st => mode === 'oll' ? (st.c === 'U' ? '#ffd500' : OFF)
+      : mode === 'f2l' ? (pairOf(opts && opts.slot, N)(st) ? C.FACE_COLORS[st.c] : (opts && opts.print ? LIGHT[st.c] : MUTED[st.c])) : C.FACE_COLORS[st.c];
     let out = `<svg viewBox="0 0 ${total} ${total}" xmlns="http://www.w3.org/2000/svg" role="img">`;
     const rect = (x, y, w, h, col) => out += `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="2.5" fill="${col}"/>`;
     for (const st of state) {
@@ -166,7 +245,7 @@
       const { c, e } = C.pllPerm(opts.state3 || state); // khối lớn: hoán vị lấy từ trạng thái 3×3 tương ứng
       const k3 = (N - 1) / 2;
       const mid = (slots, i) => [gx + (slots[i][0] + 1) * k3 * (s + gap) + s / 2, gy + (slots[i][2] + 1) * k3 * (s + gap) + s / 2];
-      const uid = 'ah' + Math.random().toString(36).slice(2, 7);
+      const uid = 'ah' + (++svgUid);
       out += `<defs><marker id="${uid}" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="4.2" markerHeight="4.2" orient="auto-start-reverse"><path d="M0,0L10,5L0,10z" fill="#fff"/></marker></defs>`;
       const draw = (perm, slots, col) => {
         const done = new Set();
@@ -195,24 +274,60 @@
       this.colorFn = opts.colorFn; this.onChange = opts.onChange || (() => {});
       this.E = opts.engine || C; this.N = opts.N;
       this.speed = 1; this.playing = false; this.anim = null;
+      this._animRaf = 0; this._contTimer = 0; this._dragRaf = 0; this._destroyed = false;
+      this._liveQ = [];
       this.ctx = setupCanvas(canvas, this.size, this.size);
       this.bindDrag();
     }
     load(startState, alg) {
+      this._cancelAnim(); this._liveQ = [];
       this.moves = this.E.parseAlg(alg);
       this.states = [startState];
       for (const mv of this.moves) { const n = this.E.clone(this.states[this.states.length - 1]); this.E.applyMove(n, mv); this.states.push(n); }
       this.index = 0; this.anim = null; this.playing = false; this.draw(); this.onChange();
     }
+    // xoay trực tiếp từng nước (dùng cho Smart Cube: mượt 110ms và tự tăng tốc nếu xoay rất nhanh)
+    liveMove(moveStr) {
+      if (this._destroyed) return;
+      let mv; try { mv = this.E.parseMove(moveStr); } catch (e) { return; }
+      const base = this._liveQ.length ? this._liveQ[this._liveQ.length - 1].to : (this.states && this.states[this.index]) || this.E.solved();
+      const next = this.E.applyMove(this.E.clone(base), mv);
+      this._liveQ.push({ from: base, mv, to: next });
+      if (!this.anim) this._runLive();
+    }
+    _runLive() {
+      if (this._destroyed || !this._liveQ.length) return;
+      while (this._liveQ.length > 4) { const skip = this._liveQ.shift(); this.states = [skip.to]; this.moves = []; this.index = 0; }
+      const item = this._liveQ.shift();
+      this.states = [item.from, item.to]; this.moves = [item.mv]; this.index = 0;
+      const dur = this._liveQ.length >= 2 ? 55 : this._liveQ.length === 1 ? 80 : 115;
+      this.anim = { i: 0, dir: 1, t: 0, t0: performance.now(), dur, live: true };
+      const tick = now => {
+        if (!this.anim || this._destroyed) { this._animRaf = 0; return; }
+        this.anim.t = Math.min(1, (now - this.anim.t0) / this.anim.dur);
+        if (this.anim.t >= 1) {
+          this._animRaf = 0; this.index = 1; this.anim = null; this.draw();
+          if (this._liveQ.length) this._runLive();
+          return;
+        }
+        this.draw(); this._animRaf = requestAnimationFrame(tick);
+      };
+      this._animRaf = requestAnimationFrame(tick);
+    }
     get total() { return this.moves.length; }
+    _cancelAnim() {
+      if (this._animRaf) { cancelAnimationFrame(this._animRaf); this._animRaf = 0; }
+      if (this._contTimer) { clearTimeout(this._contTimer); this._contTimer = 0; }
+    }
     draw() {
+      if (this._destroyed) return;
       const ctx = this.ctx, S = this.size;
       ctx.clearRect(0, 0, S, S);
       let state = this.states[this.index], anim = null;
       if (this.anim) {
         const mv = this.moves[this.anim.i];
         state = this.states[this.anim.i];
-        const e = this.anim.t, ease = e < 0.5 ? 2 * e * e : 1 - Math.pow(-2 * e + 2, 2) / 2;
+        const e = this.anim.t, ease = this.anim.live ? 1 - Math.pow(1 - e, 3) : (e < 0.5 ? 2 * e * e : 1 - Math.pow(-2 * e + 2, 2) / 2);
         const full = -mv.q * (Math.PI / 2); // chiều kim đồng hồ = góc âm quanh trục
         anim = { k: mv.k, lay: mv.lay, angle: full * (this.anim.dir > 0 ? ease : 1 - ease) };
       }
@@ -220,37 +335,47 @@
     }
     // chuyển động i (tiến dir=1: từ trạng thái i; lùi dir=-1: từ trạng thái i+1 về i)
     _start(i, dir) {
+      this._cancelAnim();
       this.anim = { i, dir, t: 0, t0: performance.now(), dur: (this.moves[i].q === 2 || this.moves[i].q === -2 ? 620 : 420) / this.speed };
       const tick = now => {
-        if (!this.anim) return;
+        if (!this.anim || this._destroyed) { this._animRaf = 0; return; }
         this.anim.t = Math.min(1, (now - this.anim.t0) / this.anim.dur);
         if (this.anim.t >= 1) {
+          this._animRaf = 0;
           this.index = dir > 0 ? i + 1 : i; this.anim = null; this.draw(); this.onChange();
           if (this.playing) this._continue(); return;
         }
-        this.draw(); requestAnimationFrame(tick);
+        this.draw(); this._animRaf = requestAnimationFrame(tick);
       };
-      requestAnimationFrame(tick);
+      this._animRaf = requestAnimationFrame(tick);
     }
     _continue() {
+      if (this._destroyed) return;
       if (this.index >= this.total) { this.playing = false; this.onChange(); return; }
-      setTimeout(() => { if (this.playing && !this.anim) this._start(this.index, 1); }, 90 / this.speed);
+      clearTimeout(this._contTimer);
+      this._contTimer = setTimeout(() => { this._contTimer = 0; if (!this._destroyed && this.playing && !this.anim) this._start(this.index, 1); }, 90 / this.speed);
     }
     play() {
-      if (this.anim || !this.total) return;
+      if (this._destroyed || this.anim || !this.total) return;
+      clearTimeout(this._contTimer); this._contTimer = 0;
       if (this.index >= this.total) this.seek(0);
       this.playing = true; this.onChange(); this._start(this.index, 1);
     }
-    pause() { this.playing = false; this.onChange(); }
+    pause() { this.playing = false; clearTimeout(this._contTimer); this._contTimer = 0; this.onChange(); }
     toggle() { this.playing ? this.pause() : this.play(); }
-    next() { this.playing = false; if (!this.anim && this.index < this.total) this._start(this.index, 1); this.onChange(); }
-    prev() { this.playing = false; if (!this.anim && this.index > 0) this._start(this.index - 1, -1); this.onChange(); }
-    seek(i) { this.playing = false; this.anim = null; this.index = Math.max(0, Math.min(this.total, i)); this.draw(); this.onChange(); }
+    next() { this.playing = false; clearTimeout(this._contTimer); this._contTimer = 0; if (!this.anim && this.index < this.total) this._start(this.index, 1); this.onChange(); }
+    prev() { this.playing = false; clearTimeout(this._contTimer); this._contTimer = 0; if (!this.anim && this.index > 0) this._start(this.index - 1, -1); this.onChange(); }
+    seek(i) { this.playing = false; this._cancelAnim(); this.anim = null; this.index = Math.max(0, Math.min(this.total, i)); this.draw(); this.onChange(); }
     setView(yawDeg, pitchDeg) {
       this.stopInertia(); this.mat = matFromYP(yawDeg * D2R, pitchDeg * D2R); this.draw();
     }
     resetView() { this.zoom = 1; this.setView(this.defYaw, this.defPitch); }
     stopInertia() { if (this.inertia) { cancelAnimationFrame(this.inertia); this.inertia = null; } }
+    destroy() {
+      this._destroyed = true; this.playing = false; this.anim = null; this._liveQ = [];
+      this._cancelAnim(); this.stopInertia();
+      if (this._dragRaf) { cancelAnimationFrame(this._dragRaf); this._dragRaf = 0; }
+    }
     // xoay "trackball": khối bám theo con trỏ, quay quanh trục màn hình, không bị khoá ở đỉnh/đáy
     spin(dx, dy) {
       const k = 1 / (this.size * 0.172 * this.zoom * 1.7); // rad / px
@@ -259,6 +384,7 @@
     bindDrag() {
       let drag = null;
       const c = this.canvas;
+      const schedDraw = () => { if (!this._dragRaf) this._dragRaf = requestAnimationFrame(() => { this._dragRaf = 0; this.draw(); }); };
       c.style.touchAction = 'none'; c.style.cursor = 'grab';
       c.title = 'Kéo để xoay · cuộn để phóng to/thu nhỏ · nháy đúp để về góc nhìn mặc định';
       c.addEventListener('pointerdown', e => {
@@ -272,13 +398,14 @@
         const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
         this.spin(dx, dy);
         drag.vx = 0.8 * drag.vx + 0.2 * (dx / dt * 16); drag.vy = 0.8 * drag.vy + 0.2 * (dy / dt * 16);
-        drag.x = e.clientX; drag.y = e.clientY; drag.t = now; this.draw();
+        drag.x = e.clientX; drag.y = e.clientY; drag.t = now; schedDraw();
       });
       const end = () => {
         if (!drag) return;
         let { vx, vy } = drag; const idle = performance.now() - drag.t; drag = null; c.style.cursor = 'grab';
         if (idle > 80 || Math.hypot(vx, vy) < 0.6) return; // dừng tay trước khi thả → không trượt
         const tick = () => {
+          if (this._destroyed) { this.inertia = null; return; }
           vx *= 0.94; vy *= 0.94;
           if (Math.hypot(vx, vy) < 0.05) { this.inertia = null; return; }
           this.spin(vx, vy); this.draw(); this.inertia = requestAnimationFrame(tick);
@@ -289,10 +416,10 @@
       c.addEventListener('dblclick', () => this.resetView());
       c.addEventListener('wheel', e => {
         e.preventDefault();
-        this.zoom = Math.max(0.65, Math.min(1.3,this.zoom * (e.deltaY < 0 ? 1.08 : 1 / 1.08))); this.draw();
+        this.zoom = Math.max(0.65, Math.min(1.3, this.zoom * (e.deltaY < 0 ? 1.08 : 1 / 1.08))); schedDraw();
       }, { passive: false });
     }
   }
 
-  root.Render = { MUTED, drawCube, renderF2LThumb, renderCubeThumb, topViewSVG, Player, grayLL, f2lColor, f2lColorFor, wvColor, SLOT_YAW, setupCanvas };
+  root.Render = { MUTED, cubeSVG, printColor, drawCube, renderF2LThumb, renderCubeThumb, topViewSVG, Player, grayLL, f2lColor, f2lColorFor, wvColor, SLOT_YAW, setupCanvas };
 })(window);

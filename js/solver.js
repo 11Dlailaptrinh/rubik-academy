@@ -83,64 +83,39 @@
     return { twist: tw % 3 !== 0, flip: fl % 2 !== 0, parity: parityOf(cp) !== parityOf(ep) };
   }
 
-  /* ---------- công cụ tìm kiếm ---------- */
+  /* ---------- công cụ tìm kiếm (tối ưu: bảng hoán vị 54 ô + MITM số nguyên 24-bit) ---------- */
   const keyPN = (p, n) => p.join(',') + '|' + n.join(',');
   const slotOf = new Map(S0.map((s, i) => [keyPN(s.p, s.n), i]));
-  const PERM = {};
-  const permFor = m => PERM[m] || (PERM[m] = C.applyAlg(C.solved(), m).map(s => slotOf.get(keyPN(s.p, s.n))));
-  const FACES6 = ['U', 'R', 'F', 'L', 'D', 'B'];
+  // sắp cặp mặt đối diện kề nhau (U/D, R/L, F/B) để tỉa nhanh các nước giao hoán trùng lặp
+  const FACES6 = ['U', 'D', 'R', 'L', 'F', 'B'];
   const ALL18 = FACES6.flatMap(f => [f, f + "'", f + '2']);
-  const hash = pos => String.fromCharCode.apply(null, pos);
-  function mitm(start, goal, moves, side) {
-    const bfs = from => {
-      const levels = [new Map([[hash(from), { pos: from, path: [] }]])], seen = new Set([hash(from)]);
-      for (let d = 1; d <= side; d++) {
-        const nx = new Map();
-        for (const { pos, path } of levels[d - 1].values()) for (const m of moves) {
-          if (path.length && path[path.length - 1][0] === m[0]) continue;
-          const P = permFor(m), np = pos.map(i => P[i]), h = hash(np);
-          if (seen.has(h)) continue; seen.add(h); nx.set(h, { pos: np, path: path.concat(m) });
-        }
-        levels.push(nx);
-      }
-      return levels;
-    };
-    const F = bfs(start), B = bfs(goal);
-    for (let L = 0; L <= 2 * side; L++) {
-      for (let f = Math.max(0, L - side); f <= Math.min(L, side); f++) for (const [h, n] of F[f]) {
-        const b = B[L - f].get(h); if (!b) continue;
-        const alg = n.path.concat(b.path.slice().reverse().map(C.invertToken));
-        if (alg.some((t, i) => i && t[0] === alg[i - 1][0])) continue;
-        return alg.join(' ');
-      }
-    }
-    return null;
-  }
+  const INV_IDX = ALL18.map((_, i) => { const f = (i / 3) | 0, t = i % 3; return f * 3 + (t === 0 ? 1 : t === 1 ? 0 : 2); });
+  const PERM = Object.create(null);
+  const permFor = m => PERM[m] || (PERM[m] = Uint8Array.from(C.applyAlg(C.solved(), m).map(s => slotOf.get(keyPN(s.p, s.n)))));
+  const PERM18 = ALL18.map(permFor);
 
   const atHome = s => C.eq(s.p, s.home) && C.eq(s.n, C.FACES[s.c]);
   const CROSS = [[0, -1, 1], [0, -1, -1], [1, -1, 0], [-1, -1, 0]];
   const SLOTS = { FR: [1, 1], FL: [-1, 1], BR: [1, -1], BL: [-1, -1] };
+  const SLOT_KEYS = Object.keys(SLOTS);
   const SLOT_VN = { FR: 'trước-phải', FL: 'trước-trái', BR: 'sau-phải', BL: 'sau-trái' };
   const crossOK = S => S.filter(s => CROSS.some(h => C.eq(h, s.home))).every(atHome);
   const slotOK = (S, k) => { const [x, z] = SLOTS[k]; return S.filter(s => s.home[0] === x && s.home[2] === z && s.home[1] <= 0).every(atHome); };
-  const solvedSlots = S => Object.keys(SLOTS).filter(k => slotOK(S, k));
+  const solvedSlots = S => SLOT_KEYS.filter(k => slotOK(S, k));
   const apply = (S, alg) => C.applyAlg(C.clone(S), alg);
   const len = a => C.tokens(a).length;
   const AUF = ['', 'U', "U'", 'U2'];
 
-  // ánh xạ công thức của rãnh trước-phải sang rãnh khác (tương đương xoay cả khối y / y2 / y', nhưng không cần xoay)
+  // ánh xạ công thức của rãnh trước-phải sang rãnh khác (tương đương xoay y / y2 / y', không cần mô phỏng lúc khởi động)
   const ROTS = ['', 'y', 'y2', "y'"];
-  const REMAP = {};
-  for (const r of ROTS) {
-    REMAP[r] = {};
-    for (const f of FACES6) {
-      const target = apply(S0, r + ' ' + f + ' ' + C.invertAlg(r));
-      REMAP[r][f] = FACES6.find(g => apply(S0, g).every((s, i) => C.eq(s.p, target[i].p) && C.eq(s.n, target[i].n)));
-    }
-  }
+  const REMAP = {
+    '': { U: 'U', D: 'D', R: 'R', F: 'F', L: 'L', B: 'B' },
+    y: { U: 'U', D: 'D', R: 'B', F: 'R', L: 'F', B: 'L' },
+    y2: { U: 'U', D: 'D', R: 'L', F: 'B', L: 'R', B: 'F' },
+    "y'": { U: 'U', D: 'D', R: 'F', F: 'L', L: 'B', B: 'R' }
+  };
   const remap = (alg, r) => C.tokens(alg).map(t => REMAP[r][t[0]] + t.slice(1)).join(' ');
-  const SLOT_OF_ROT = {}; // rãnh mà công thức FR được chuyển tới
-  for (const r of ROTS) { const S = apply(S0, remap("R U R'", r)); SLOT_OF_ROT[r] = Object.keys(SLOTS).find(k => !slotOK(S, k)); }
+  const SLOT_OF_ROT = { '': 'FR', y: 'BR', y2: 'BL', "y'": 'FL' };
 
   // gộp các nước cùng mặt liền nhau (vd "U U'" -> bỏ, "U2 U" -> "U'")
   function simplify(alg) {
@@ -156,38 +131,197 @@
     return out.join(' ');
   }
 
-  function solveCross(S) {
-    if (crossOK(S)) return '';
-    const ids = S0.map((s, i) => i).filter(i => CROSS.some(h => C.eq(h, S0[i].home)));
-    // vị trí hiện tại của các sticker cạnh trắng
-    const start = ids.map(i => { const t = S.find(s => C.eq(s.home, S0[i].home) && s.c === S0[i].c); return slotOf.get(keyPN(t.p, t.n)); });
-    return mitm(start, ids, ALL18, 4);
+  // chỉ số sticker dùng cho tìm kiếm nhanh trên mảng 54 ô
+  const CROSS_D_IDS = CROSS.map(h => S0.findIndex(s => C.eq(s.home, h) && s.c === 'D'));
+  const CROSS_IDS = S0.map((_, i) => i).filter(i => CROSS.some(h => C.eq(h, S0[i].home)));
+  const SLOT_IDS = Object.fromEntries(SLOT_KEYS.map(k => {
+    const [x, z] = SLOTS[k];
+    return [k, S0.map((_, i) => i).filter(i => S0[i].home[0] === x && S0[i].home[2] === z && S0[i].home[1] <= 0)];
+  }));
+  const F2L_INTACT_IDS = S0.map((_, i) => i).filter(i => S0[i].home[1] <= 0);
+  const TOP_U_IDS = S0.map((_, i) => i).filter(i => S0[i].c === 'U' && !(S0[i].home[0] === 0 && S0[i].home[2] === 0));
+  const IS_TOP_NONCENTER = Uint8Array.from(S0.map(s => (s.n[1] === 1 && s.p[1] === 1 && !(s.p[0] === 0 && s.p[2] === 0)) ? 1 : 0));
+
+  const stateToPos = S => {
+    const pos = new Uint8Array(54);
+    for (let i = 0; i < 54; i++) {
+      const s = S[i];
+      const homeId = slotOf.get(keyPN(s.home, C.FACES[s.c]));
+      pos[homeId] = slotOf.get(keyPN(s.p, s.n));
+    }
+    return pos;
+  };
+  const applyPerm = (pos, P) => {
+    const out = new Uint8Array(54);
+    for (let i = 0; i < 54; i++) out[i] = P[pos[i]];
+    return out;
+  };
+  const algPermCache = new Map();
+  function permOfAlg(alg) {
+    let P = algPermCache.get(alg);
+    if (P) return P;
+    P = Uint8Array.from(C.applyAlg(C.solved(), alg).map(s => slotOf.get(keyPN(s.p, s.n))));
+    algPermCache.set(alg, P);
+    return P;
   }
 
-  function f2lCandidates(S, done) {
-    const res = [];
-    for (const r of ROTS) {
-      const slot = SLOT_OF_ROT[r]; if (done.includes(slot)) continue;
-      for (const a of AUF) for (const d of F2L()) {
-        const alg = simplify(a + ' ' + remap(d.alg, r));
-        const T = apply(S, alg);
-        if (crossOK(T) && done.every(k => slotOK(T, k)) && slotOK(T, slot)) res.push({ alg, slot, id: d.id, rot: r, T });
+  // bảng BFS ngược (từ dấu cộng đã giải, độ sâu 0..4) lưu đệm dùng chung giữa các lần giải
+  const CROSS_GOAL_KEY = (CROSS_D_IDS[0] << 18) | (CROSS_D_IDS[1] << 12) | (CROSS_D_IDS[2] << 6) | CROSS_D_IDS[3];
+  const crossBackLevels = [new Map([[CROSS_GOAL_KEY, 0]])];
+  const crossBackSeen = new Set([CROSS_GOAL_KEY]);
+  function expandCrossLevel(prev, seen) {
+    const nx = new Map();
+    for (const [key, path] of prev) {
+      const s0 = (key >>> 18) & 63, s1 = (key >>> 12) & 63, s2 = (key >>> 6) & 63, s3 = key & 63;
+      const lastF = path ? (((path & 31) - 1) / 3) | 0 : -1;
+      for (let m = 0; m < 18; m++) {
+        const f = (m / 3) | 0;
+        if (f === lastF || ((f ^ 1) === lastF && f < lastF)) continue;
+        const P = PERM18[m];
+        const nk = (P[s0] << 18) | (P[s1] << 12) | (P[s2] << 6) | P[s3];
+        if (seen.has(nk)) continue;
+        seen.add(nk);
+        nx.set(nk, (path << 5) | (m + 1));
       }
     }
-    return res;
+    return nx;
+  }
+  function ensureBackDepth(d) {
+    while (crossBackLevels.length <= d) {
+      crossBackLevels.push(expandCrossLevel(crossBackLevels[crossBackLevels.length - 1], crossBackSeen));
+    }
+  }
+  function decodePath(packed, invert) {
+    const out = [];
+    let p = packed;
+    while (p) { out.push((p & 31) - 1); p >>>= 5; }
+    if (invert) return out.map(m => ALL18[INV_IDX[m]]);
+    return out.reverse().map(m => ALL18[m]);
+  }
+  function solveCross(S) {
+    const pos = stateToPos(S);
+    const startKey = (pos[CROSS_D_IDS[0]] << 18) | (pos[CROSS_D_IDS[1]] << 12) | (pos[CROSS_D_IDS[2]] << 6) | pos[CROSS_D_IDS[3]];
+    if (startKey === CROSS_GOAL_KEY) return '';
+    // độ sâu 1..4: tra trực tiếp trong bảng BFS ngược đã lưu đệm
+    for (let d = 1; d <= 4; d++) {
+      ensureBackDepth(d);
+      const bp = crossBackLevels[d].get(startKey);
+      if (bp !== undefined) return decodePath(bp, true).join(' ');
+    }
+    // độ sâu 5..8: mở rộng dần từ trạng thái bắt đầu (1..4 bước) và gặp bảng ngược độ sâu 4
+    const fSeen = new Set([startKey]);
+    let fCur = new Map([[startKey, 0]]);
+    const b4 = crossBackLevels[4];
+    for (let fd = 1; fd <= 4; fd++) {
+      const fNext = new Map();
+      for (const [key, path] of fCur) {
+        const s0 = (key >>> 18) & 63, s1 = (key >>> 12) & 63, s2 = (key >>> 6) & 63, s3 = key & 63;
+        const lastF = path ? (((path & 31) - 1) / 3) | 0 : -1;
+        for (let m = 0; m < 18; m++) {
+          const f = (m / 3) | 0;
+          if (f === lastF || ((f ^ 1) === lastF && f < lastF)) continue;
+          const P = PERM18[m];
+          const nk = (P[s0] << 18) | (P[s1] << 12) | (P[s2] << 6) | P[s3];
+          if (fSeen.has(nk)) continue;
+          const npath = (path << 5) | (m + 1);
+          const bp = b4.get(nk);
+          if (bp !== undefined) {
+            const bLastF = (((bp & 31) - 1) / 3) | 0;
+            if (f !== bLastF) return decodePath(npath, false).concat(decodePath(bp, true)).join(' ');
+          }
+          fSeen.add(nk);
+          if (fd < 4) fNext.set(nk, npath);
+        }
+      }
+      fCur = fNext;
+    }
+    return null;
+  }
+
+  // biên dịch sẵn các bảng công thức F2L / OLL / PLL (chỉ tạo 1 lần khi giải lần đầu)
+  let f2lTable = null, ollTable = null, pllTable = null;
+  function getF2LTable() {
+    if (f2lTable) return f2lTable;
+    f2lTable = {};
+    for (const r of ROTS) {
+      const slot = SLOT_OF_ROT[r], arr = [];
+      for (const a of AUF) for (const d of F2L()) {
+        const alg = simplify(a + ' ' + remap(d.alg, r));
+        arr.push({ alg, n: len(alg), slot, id: d.id, rot: r, P: permOfAlg(alg) });
+      }
+      f2lTable[slot] = arr;
+    }
+    return f2lTable;
+  }
+  function getOLLTable() {
+    if (ollTable) return ollTable;
+    ollTable = [];
+    for (const a of AUF) for (const o of LL().OLL) {
+      const alg = simplify(a + ' ' + o.alg);
+      ollTable.push({ alg, n: len(alg), id: o.id, a, P: permOfAlg(alg) });
+    }
+    return ollTable;
+  }
+  function getPLLTable() {
+    if (pllTable) return pllTable;
+    pllTable = [];
+    const list = [{ name: '', alg: '' }].concat(LL().PLL);
+    for (const a of AUF) for (const p of list) for (const b of AUF) {
+      const alg = simplify([a, p.alg, b].join(' '));
+      if (!alg && !p.name) continue;
+      pllTable.push({ alg, n: len(alg), name: p.name, a, b, P: permOfAlg(alg) });
+    }
+    return pllTable;
+  }
+
+  function idsHome(pos, P, ids) {
+    for (let i = 0; i < ids.length; i++) {
+      const id = ids[i];
+      if (P[pos[id]] !== id) return false;
+    }
+    return true;
+  }
+  function bestF2LFrom(pos, done, pre, preLen, curBest) {
+    const tbl = getF2LTable();
+    let best = curBest;
+    const doneIds = done.flatMap(k => SLOT_IDS[k]);
+    for (const slot of SLOT_KEYS) {
+      if (done.includes(slot)) continue;
+      const slotIds = SLOT_IDS[slot], cands = tbl[slot];
+      for (let i = 0; i < cands.length; i++) {
+        const c = cands[i], total = preLen + c.n;
+        if (best && total >= best.total) continue;
+        if (!idsHome(pos, c.P, slotIds)) continue;
+        if (!idsHome(pos, c.P, CROSS_IDS)) continue;
+        if (doneIds.length && !idsHome(pos, c.P, doneIds)) continue;
+        best = { alg: c.alg, slot: c.slot, id: c.id, rot: c.rot, pre, total };
+      }
+    }
+    return best;
   }
   function solveF2LStep(S) {
-    const done = solvedSlots(S);
-    let best = null;
-    const consider = (pre, cands) => { for (const c of cands) { const total = len(pre) + len(c.alg); if (!best || total < best.total) best = { ...c, pre, total }; } };
-    consider('', f2lCandidates(S, done));
+    const done = solvedSlots(S), pos = stateToPos(S);
+    let best = bestF2LFrom(pos, done, '', 0, null);
     if (best) return best;
     const EXTRACT = ["R U R'", "R U' R'"];
     const extractions = [];
-    for (const r of ROTS) if (!done.includes(SLOT_OF_ROT[r])) for (const e of EXTRACT) extractions.push(remap(e, r));
-    for (const e of extractions) consider(e, f2lCandidates(apply(S, e), done));
+    for (const r of ROTS) if (!done.includes(SLOT_OF_ROT[r])) for (const e of EXTRACT) {
+      const alg = remap(e, r);
+      extractions.push({ alg, n: len(alg), P: permOfAlg(alg) });
+    }
+    for (const e of extractions) {
+      best = bestF2LFrom(applyPerm(pos, e.P), done, e.alg, e.n, best);
+    }
     if (best) return best;
-    for (const e1 of extractions) for (const e2 of extractions) { const e = e1 + ' ' + e2; const T = apply(S, e); if (crossOK(T) && done.every(k => slotOK(T, k))) consider(e, f2lCandidates(T, done)); }
+    const doneIds = done.flatMap(k => SLOT_IDS[k]);
+    for (const e1 of extractions) {
+      const p1 = applyPerm(pos, e1.P);
+      for (const e2 of extractions) {
+        if (!idsHome(p1, e2.P, CROSS_IDS)) continue;
+        if (doneIds.length && !idsHome(p1, e2.P, doneIds)) continue;
+        best = bestF2LFrom(applyPerm(p1, e2.P), done, e1.alg + ' ' + e2.alg, e1.n + e2.n, best);
+      }
+    }
     return best;
   }
 
@@ -221,18 +355,29 @@
     const yellowTop = T => { const i = C.ollInfo(T); return i.edges + i.corners === 8; };
     if (yellowTop(S)) push('oll', 'OLL: mặt trên đã vàng sẵn', '', { desc: 'May mắn — mặt trên đã vàng hết (OLL skip).' });
     else {
+      const pos = stateToPos(S), olls = getOLLTable();
       let best = null;
-      for (const a of AUF) for (const o of LL().OLL) { const alg = simplify(a + ' ' + o.alg); const T = apply(S, alg); if (yellowTop(T) && C.isF2LIntact(T) && (!best || len(alg) < len(best.alg))) best = { alg, id: o.id, a }; }
+      for (let i = 0; i < olls.length; i++) {
+        const o = olls[i];
+        if (best && o.n >= best.n) continue;
+        let ok = true;
+        for (let j = 0; j < TOP_U_IDS.length; j++) { if (!IS_TOP_NONCENTER[o.P[pos[TOP_U_IDS[j]]]]) { ok = false; break; } }
+        if (ok && idsHome(pos, o.P, F2L_INTACT_IDS)) best = o;
+      }
       if (!best) throw new Error('Không nhận ra trường hợp OLL — trạng thái không hợp lệ.');
       push('oll', `OLL ${best.id}`, best.alg, { ollId: best.id, desc: (best.a ? `Xoay <code>${best.a}</code> để mặt trên giống sơ đồ OLL ${best.id}, rồi` : 'Mặt trên đang giống sơ đồ OLL ' + best.id + ' —') + ' làm công thức để cả mặt trên thành màu vàng.' });
     }
     // PLL
     const done = T => T.every(atHome);
     if (!done(S)) {
+      const pos = stateToPos(S), plls = getPLLTable();
       let best = null;
-      for (const a of AUF) for (const p of [{ name: '', alg: '' }].concat(LL().PLL)) for (const b of AUF) {
-        const alg = simplify([a, p.alg, b].join(' ')); if (!alg && !p.name) continue;
-        if (done(apply(S, alg)) && (!best || len(alg) < len(best.alg))) best = { alg, name: p.name, a, b };
+      for (let i = 0; i < plls.length; i++) {
+        const p = plls[i];
+        if (best && p.n >= best.n) continue;
+        let ok = true;
+        for (let j = 0; j < 54; j++) { if (p.P[pos[j]] !== j) { ok = false; break; } }
+        if (ok) best = p;
       }
       if (!best) throw new Error('Không nhận ra trường hợp PLL — trạng thái không hợp lệ.');
       if (best.name) push('pll', `PLL ${best.name}`, best.alg, { pllName: best.name, desc: `${best.a ? `Xoay <code>${best.a}</code> để tầng trên khớp sơ đồ PLL ${best.name}, rồi làm` : `Tầng trên đang là PLL ${best.name} — làm`} công thức để đưa các mảnh về đúng chỗ.${best.b ? ` Cuối cùng xoay <code>${best.b}</code> cho các mặt bên khớp màu tâm (AUF).` : ''}` });

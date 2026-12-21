@@ -10,12 +10,28 @@
 
   // xoay v quanh trục k, t phần tư vòng THEO CHIỀU KIM ĐỒNG HỒ khi nhìn từ phía k ra
   function rot90(v, k, t) {
-    let r = v;
+    let x = v[0], y = v[1], z = v[2];
+    const kx = k[0], ky = k[1], kz = k[2];
     for (let i = 0; i < t; i++) {
-      const c = cross(k, r), d = dot(k, r);
-      r = [0, 1, 2].map(j => -c[j] + k[j] * d + 0);
+      const d = kx * x + ky * y + kz * z;
+      const nx = -(ky * z - kz * y) + kx * d + 0;
+      const ny = -(kz * x - kx * z) + ky * d + 0;
+      const nz = -(kx * y - ky * x) + kz * d + 0;
+      x = nx; y = ny; z = nz;
     }
-    return r;
+    return [x, y, z];
+  }
+  function rot90InPlace(v, k, t) {
+    let x = v[0], y = v[1], z = v[2];
+    const kx = k[0], ky = k[1], kz = k[2];
+    for (let i = 0; i < t; i++) {
+      const d = kx * x + ky * y + kz * z;
+      const nx = -(ky * z - kz * y) + kx * d + 0;
+      const ny = -(kz * x - kx * z) + ky * d + 0;
+      const nz = -(kx * y - ky * x) + kz * d + 0;
+      x = nx; y = ny; z = nz;
+    }
+    v[0] = x; v[1] = y; v[2] = z;
   }
 
   function solved() {
@@ -43,21 +59,28 @@
     x: { k: [1, 0, 0], lay: () => true }, y: { k: [0, 1, 0], lay: () => true }, z: { k: [0, 0, 1], lay: () => true }
   };
 
+  const MOVE_CACHE = Object.create(null);
   function parseMove(t) {
+    const hit = MOVE_CACHE[t];
+    if (hit) return hit;
     const m = /^([RLUDFB]w|[RLUDFBrludfbMESxyz])(2'|2|')?$/.exec(t);
     if (!m) throw new Error('Ký hiệu không hợp lệ: ' + t);
     let base = m[1];
     if (base.length === 2) base = base[0].toLowerCase();
     const suf = m[2] || '';
     const q = suf === '' ? 1 : suf === "'" ? -1 : 2;
-    return { name: t, base, q, k: SPEC[base].k, lay: SPEC[base].lay };
+    return (MOVE_CACHE[t] = { name: t, base, q, k: SPEC[base].k, lay: SPEC[base].lay });
   }
   const tokens = s => s.replace(/[()]/g, ' ').split(/\s+/).filter(Boolean);
   const parseAlg = s => tokens(s).map(parseMove);
 
   function applyMove(st, mv) {
     const t = ((mv.q % 4) + 4) % 4;
-    for (const s of st) if (mv.lay(s.p)) { s.p = rot90(s.p, mv.k, t); s.n = rot90(s.n, mv.k, t); }
+    const k = mv.k, lay = mv.lay;
+    for (let i = 0; i < st.length; i++) {
+      const s = st[i];
+      if (lay(s.p)) { rot90InPlace(s.p, k, t); rot90InPlace(s.n, k, t); }
+    }
     return st;
   }
   function applyAlg(st, alg) {
@@ -197,7 +220,7 @@
     return st;
   }
 
-  const api = { tamper, FACES, FACE_COLORS, rot90, solved, clone, parseAlg, parseMove, applyMove, applyAlg, invertAlg, invertToken, tokens,
+  const api = { tamper, FACES, FACE_COLORS, rot90, rot90InPlace, solved, clone, parseAlg, parseMove, applyMove, applyAlg, invertAlg, invertToken, tokens,
     caseState, pllPerm, CORNER_SLOTS, EDGE_SLOTS, ollInfo, pllInfo, pllKey, isF2LIntact, ollKey, dot, cross, eq, SPEC };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Cube = api;
 })(typeof window !== 'undefined' ? window : globalThis);

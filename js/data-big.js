@@ -11,7 +11,7 @@ window.BigData = {
    ],
    "kind": "notation",
    "demo": true,
-   "id": "b4-1"
+   "id": "b4s-1"
   },
   {
    "group": "Ký hiệu lớp rộng & lớp trong",
@@ -23,7 +23,7 @@ window.BigData = {
    ],
    "kind": "notation",
    "demo": true,
-   "id": "b4-2"
+   "id": "b4s-2"
   },
   {
    "group": "Ký hiệu lớp rộng & lớp trong",
@@ -35,7 +35,7 @@ window.BigData = {
    ],
    "kind": "notation",
    "demo": true,
-   "id": "b4-3"
+   "id": "b4s-3"
   },
   {
    "group": "Ký hiệu lớp rộng & lớp trong",
@@ -47,7 +47,7 @@ window.BigData = {
    ],
    "kind": "notation",
    "demo": true,
-   "id": "b4-4"
+   "id": "b4s-4"
   },
   {
    "group": "Ký hiệu lớp rộng & lớp trong",
@@ -59,286 +59,188 @@ window.BigData = {
    ],
    "kind": "notation",
    "demo": true,
-   "id": "b4-5"
+   "id": "b4s-5"
   },
   {
-   "group": "Bước 1 · Tâm",
-   "alg": "R 2U R' 2D R 2U' R' 2D'",
-   "title": "Tâm 1",
-   "desc": "Chuyển ô tâm: Trước (trái-dưới) → Sau (phải-trên); Sau (phải-trên) → Phải (dưới-trước); Phải (dưới-trước) → Trước (trái-dưới). Góc, cạnh và các ô tâm khác giữ nguyên.",
+   "sec": "centers",
+   "group": "Hai tâm cuối (L2C)",
+   "title": "L2C · 1 ô",
+   "alg": "Rw U' Rw'",
+   "desc": "Mặt trên còn 1 ô màu xanh lá; mặt trước còn 1 ô màu vàng. 4 tâm còn lại đã xong và giữ nguyên.",
    "tags": [
-    "Tâm",
-    "Trước",
-    "Sau",
-    "Phải"
+    "L2C",
+    "1 ô"
    ],
-   "kind": "xcenter",
+   "kind": "center",
+   "hl": "centers",
    "special": false,
-   "id": "b4-6"
+   "id": "b4s-6"
   },
   {
-   "group": "Bước 1 · Tâm",
-   "alg": "R 2U R' 2D2 R 2U' R' 2D2",
-   "title": "Tâm 2",
-   "desc": "Chuyển ô tâm: Trái (dưới-sau) → Sau (phải-trên); Sau (phải-trên) → Phải (dưới-trước); Phải (dưới-trước) → Trái (dưới-sau). Góc, cạnh và các ô tâm khác giữ nguyên.",
+   "sec": "centers",
+   "group": "Hai tâm cuối (L2C)",
+   "title": "L2C · 2 ô (trên: thanh, trước: thanh)",
+   "alg": "Rw U2 Rw'",
+   "desc": "Mặt trên còn 2 ô màu xanh lá xếp thành một thanh; mặt trước còn 2 ô màu vàng xếp thành một thanh. 4 tâm còn lại đã xong và giữ nguyên.",
    "tags": [
-    "Tâm",
-    "Trái",
-    "Sau",
-    "Phải"
+    "L2C",
+    "2 ô"
    ],
-   "kind": "xcenter",
+   "kind": "center",
+   "hl": "centers",
    "special": false,
-   "id": "b4-7"
+   "id": "b4s-7"
   },
   {
-   "group": "Bước 1 · Tâm",
-   "alg": "R 2U R' 2B R 2U' R' 2B'",
-   "title": "Tâm 3",
-   "desc": "Chuyển ô tâm: Trái (trên-sau) → Trên (phải-sau); Trên (phải-sau) → Trước (trái-trên); Trước (trái-trên) → Trái (trên-sau). Góc, cạnh và các ô tâm khác giữ nguyên.",
+   "sec": "centers",
+   "group": "Hai tâm cuối (L2C)",
+   "title": "L2C · 2 ô (trên: chéo, trước: chéo)",
+   "alg": "Rw' F' Rw2 U' Rw'",
+   "desc": "Mặt trên còn 2 ô màu xanh lá xếp thành đường chéo; mặt trước còn 2 ô màu vàng xếp thành đường chéo. 4 tâm còn lại đã xong và giữ nguyên.",
    "tags": [
-    "Tâm",
-    "Trái",
-    "Trên",
-    "Trước"
+    "L2C",
+    "2 ô"
    ],
-   "kind": "xcenter",
+   "kind": "center",
+   "hl": "centers",
    "special": false,
-   "id": "b4-8"
+   "id": "b4s-8"
   },
   {
-   "group": "Bước 1 · Tâm",
-   "alg": "L 2U L' 2D L 2U' L' 2D'",
-   "title": "Tâm 4",
-   "desc": "Chuyển ô tâm: Trái (dưới-sau) → Sau (phải-dưới); Sau (phải-dưới) → Trước (trái-trên); Trước (trái-trên) → Trái (dưới-sau). Góc, cạnh và các ô tâm khác giữ nguyên.",
+   "sec": "centers",
+   "group": "Hai tâm cuối (L2C)",
+   "title": "L2C · 2 ô (trên: thanh, trước: chéo)",
+   "alg": "Rw' F' Rw U' Rw U' Rw'",
+   "desc": "Mặt trên còn 2 ô màu xanh lá xếp thành một thanh; mặt trước còn 2 ô màu vàng xếp thành đường chéo. 4 tâm còn lại đã xong và giữ nguyên.",
    "tags": [
-    "Tâm",
-    "Trái",
-    "Sau",
-    "Trước"
+    "L2C",
+    "2 ô"
    ],
-   "kind": "xcenter",
+   "kind": "center",
+   "hl": "centers",
    "special": false,
-   "id": "b4-9"
+   "id": "b4s-9"
   },
   {
-   "group": "Bước 1 · Tâm",
-   "alg": "L 2U L' 2D2 L 2U' L' 2D2",
-   "title": "Tâm 5",
-   "desc": "Chuyển ô tâm: Trái (dưới-sau) → Phải (dưới-trước); Phải (dưới-trước) → Trước (trái-trên); Trước (trái-trên) → Trái (dưới-sau). Góc, cạnh và các ô tâm khác giữ nguyên.",
+   "sec": "centers",
+   "group": "Hai tâm cuối (L2C)",
+   "title": "L2C · 2 ô (trên: chéo, trước: thanh)",
+   "alg": "Rw U2 Rw' U Rw U' Rw'",
+   "desc": "Mặt trên còn 2 ô màu xanh lá xếp thành đường chéo; mặt trước còn 2 ô màu vàng xếp thành một thanh. 4 tâm còn lại đã xong và giữ nguyên.",
    "tags": [
-    "Tâm",
-    "Trái",
-    "Phải",
-    "Trước"
+    "L2C",
+    "2 ô"
    ],
-   "kind": "xcenter",
+   "kind": "center",
+   "hl": "centers",
    "special": false,
-   "id": "b4-10"
+   "id": "b4s-10"
   },
   {
-   "group": "Bước 1 · Tâm",
-   "alg": "L 2U L' 2F L 2U' L' 2F'",
-   "title": "Tâm 6",
-   "desc": "Chuyển ô tâm: Trên (trái-trước) → Sau (phải-trên); Sau (phải-trên) → Phải (trên-trước); Phải (trên-trước) → Trên (trái-trước). Góc, cạnh và các ô tâm khác giữ nguyên.",
+   "sec": "centers",
+   "group": "Hai tâm cuối (L2C)",
+   "title": "L2C · 3 ô",
+   "alg": "Rw' F2 Rw2 U' Rw'",
+   "desc": "Mặt trên còn 3 ô màu xanh lá; mặt trước còn 3 ô màu vàng. 4 tâm còn lại đã xong và giữ nguyên.",
    "tags": [
-    "Tâm",
-    "Trên",
-    "Sau",
-    "Phải"
+    "L2C",
+    "3 ô"
    ],
-   "kind": "xcenter",
+   "kind": "center",
+   "hl": "centers",
    "special": false,
-   "id": "b4-11"
+   "id": "b4s-11"
   },
   {
-   "group": "Bước 1 · Tâm",
-   "alg": "U 2R U' 2L U 2R' U' 2L'",
-   "title": "Tâm 7",
-   "desc": "Chuyển ô tâm: Sau (trái-dưới) → Trước (phải-trên); Trước (phải-trên) → Trên (trái-sau); Trên (trái-sau) → Sau (trái-dưới). Góc, cạnh và các ô tâm khác giữ nguyên.",
+   "sec": "centers",
+   "group": "Hai tâm cuối (L2C)",
+   "title": "L2C · 4 ô",
+   "alg": "Rw' F2 Rw2 U2 Rw'",
+   "desc": "Mặt trên còn 4 ô màu xanh lá; mặt trước còn 4 ô màu vàng. 4 tâm còn lại đã xong và giữ nguyên.",
    "tags": [
-    "Tâm",
-    "Sau",
-    "Trước",
-    "Trên"
+    "L2C",
+    "4 ô"
    ],
-   "kind": "xcenter",
+   "kind": "center",
+   "hl": "centers",
    "special": false,
-   "id": "b4-12"
+   "id": "b4s-12"
   },
   {
-   "group": "Bước 1 · Tâm",
-   "alg": "U 2R U' 2L2 U 2R' U' 2L2",
-   "title": "Tâm 8",
-   "desc": "Chuyển ô tâm: Dưới (trái-trước) → Trước (phải-trên); Trước (phải-trên) → Trên (trái-sau); Trên (trái-sau) → Dưới (trái-trước). Góc, cạnh và các ô tâm khác giữ nguyên.",
+   "sec": "edges",
+   "group": "Ghép cạnh 3-2-3 (Yau)",
+   "title": "Flip-flop — lệch lớp trên",
+   "alg": "Uw' R U R' F R' F' R Uw",
+   "desc": "Tình huống: 2 cánh xanh lá–đỏ (của FL) cùng ở nửa dưới của FL và FR; 2 cánh xanh lá–cam (của FR) cùng ở nửa trên của FL và FR. Cách làm: Uw' lệch lớp trên → R U R' F R' F' R lật cạnh FR tại chỗ (đổi cánh trên ↔ dưới) và đảo các cạnh UL, UB, UF, UR — không đụng cạnh tầng dưới, nên giữ nguyên 3 cạnh cross đã làm trong phương pháp Yau → Uw trả lớp: cả FL và FR được ghép, tâm trở lại như cũ.",
    "tags": [
-    "Tâm",
-    "Dưới",
-    "Trước",
-    "Trên"
+    "3-2-3",
+    "FL + FR"
    ],
-   "kind": "xcenter",
-   "special": false,
-   "id": "b4-13"
-  },
-  {
-   "group": "Bước 2 · Cạnh",
-   "alg": "R U R' 2U R U' R' 2U'",
-   "title": "Cạnh 1",
-   "desc": "Hoán vị vòng 3 cánh cạnh: UB (trái) → FR (trên); FR (trên) → BR (trên); BR (trên) → UB (trái). Góc, tâm và các cạnh khác giữ nguyên.",
-   "tags": [
-    "Cạnh",
-    "UB",
-    "FR",
-    "BR"
-   ],
-   "kind": "wing",
-   "special": false,
-   "id": "b4-14"
-  },
-  {
-   "group": "Bước 2 · Cạnh",
-   "alg": "R U R' 2U' R U' R' 2U",
-   "title": "Cạnh 2",
-   "desc": "Hoán vị vòng 3 cánh cạnh: FL (trên) → UB (trái); UB (trái) → FR (trên); FR (trên) → FL (trên). Góc, tâm và các cạnh khác giữ nguyên.",
-   "tags": [
-    "Cạnh",
+   "kind": "edge",
+   "hl": "edges",
+   "hlEdges": [
     "FL",
-    "UB",
     "FR"
    ],
-   "kind": "wing",
    "special": false,
-   "id": "b4-15"
+   "id": "b4s-13"
   },
   {
-   "group": "Bước 2 · Cạnh",
-   "alg": "R U R' 2U2 R U' R' 2U2",
-   "title": "Cạnh 3",
-   "desc": "Hoán vị vòng 3 cánh cạnh: BL (trên) → UB (trái); UB (trái) → FR (trên); FR (trên) → BL (trên). Góc, tâm và các cạnh khác giữ nguyên.",
+   "sec": "edges",
+   "group": "Ghép cạnh 3-2-3 (Yau)",
+   "title": "Flip-flop — lệch lớp dưới",
+   "alg": "Dw R U R' F R' F' R Dw'",
+   "desc": "Tình huống: 2 cánh xanh lá–đỏ (của FL) cùng ở nửa trên của FR và FL; 2 cánh xanh lá–cam (của FR) cùng ở nửa dưới của FR và FL. Cách làm: Dw lệch lớp dưới → R U R' F R' F' R lật cạnh FR tại chỗ (đổi cánh trên ↔ dưới) và đảo các cạnh UL, UB, UF, UR — không đụng cạnh tầng dưới, nên giữ nguyên 3 cạnh cross đã làm trong phương pháp Yau → Dw' trả lớp: cả FR và FL được ghép, tâm trở lại như cũ.",
    "tags": [
-    "Cạnh",
-    "BL",
-    "UB",
-    "FR"
+    "3-2-3",
+    "FR + FL"
    ],
-   "kind": "wing",
+   "kind": "edge",
+   "hl": "edges",
+   "hlEdges": [
+    "FR",
+    "FL"
+   ],
    "special": false,
-   "id": "b4-16"
+   "id": "b4s-14"
   },
   {
-   "group": "Bước 2 · Cạnh",
-   "alg": "L U L' 2U L U' L' 2U'",
-   "title": "Cạnh 4",
-   "desc": "Hoán vị vòng 3 cánh cạnh: BL (trên) → FL (trên); FL (trên) → UF (phải); UF (phải) → BL (trên). Góc, tâm và các cạnh khác giữ nguyên.",
+   "sec": "edges",
+   "group": "Hai cạnh cuối (L2E)",
+   "title": "L2E — lệch lớp trên",
+   "alg": "Uw' R F' U R' F Uw",
+   "desc": "Tình huống: 2 cánh xanh lá–đỏ (của FL) cùng ở nửa dưới của FL và FR; 2 cánh xanh lá–cam (của FR) cùng ở nửa trên của FL và FR. Cách làm: Uw' lệch lớp trên → R F' U R' F lật cạnh FR tại chỗ (đổi cánh trên ↔ dưới) và đảo các cạnh UL, DF, UB, DR — có đụng cạnh tầng dưới, nên chỉ dùng khi mọi cạnh khác đã ghép (lúc đó vị trí của chúng chưa quan trọng) → Uw trả lớp: cả FL và FR được ghép, tâm trở lại như cũ.",
    "tags": [
-    "Cạnh",
-    "BL",
+    "L2E",
+    "FL + FR"
+   ],
+   "kind": "edge",
+   "hl": "edges",
+   "hlEdges": [
     "FL",
-    "UF"
-   ],
-   "kind": "wing",
-   "special": false,
-   "id": "b4-17"
-  },
-  {
-   "group": "Bước 2 · Cạnh",
-   "alg": "L U L' 2U' L U' L' 2U",
-   "title": "Cạnh 5",
-   "desc": "Hoán vị vòng 3 cánh cạnh: BL (trên) → BR (trên); BR (trên) → UF (phải); UF (phải) → BL (trên). Góc, tâm và các cạnh khác giữ nguyên.",
-   "tags": [
-    "Cạnh",
-    "BL",
-    "BR",
-    "UF"
-   ],
-   "kind": "wing",
-   "special": false,
-   "id": "b4-18"
-  },
-  {
-   "group": "Bước 2 · Cạnh",
-   "alg": "L U L' 2U2 L U' L' 2U2",
-   "title": "Cạnh 6",
-   "desc": "Hoán vị vòng 3 cánh cạnh: BL (trên) → FR (trên); FR (trên) → UF (phải); UF (phải) → BL (trên). Góc, tâm và các cạnh khác giữ nguyên.",
-   "tags": [
-    "Cạnh",
-    "BL",
-    "FR",
-    "UF"
-   ],
-   "kind": "wing",
-   "special": false,
-   "id": "b4-19"
-  },
-  {
-   "group": "Bước 2 · Cạnh",
-   "alg": "U R U' 2R U R' U' 2R'",
-   "title": "Cạnh 7",
-   "desc": "Hoán vị vòng 3 cánh cạnh: UB (phải) → UF (phải); UF (phải) → FR (dưới); FR (dưới) → UB (phải). Góc, tâm và các cạnh khác giữ nguyên.",
-   "tags": [
-    "Cạnh",
-    "UB",
-    "UF",
     "FR"
    ],
-   "kind": "wing",
    "special": false,
-   "id": "b4-20"
+   "id": "b4s-15"
   },
   {
-   "group": "Bước 2 · Cạnh",
-   "alg": "U R U' 2R' U R' U' 2R",
-   "title": "Cạnh 8",
-   "desc": "Hoán vị vòng 3 cánh cạnh: DB (phải) → FR (dưới); FR (dưới) → UB (phải); UB (phải) → DB (phải). Góc, tâm và các cạnh khác giữ nguyên.",
+   "sec": "edges",
+   "group": "Hai cạnh cuối (L2E)",
+   "title": "L2E — lệch lớp dưới (hay dùng nhất)",
+   "alg": "Dw R F' U R' F Dw'",
+   "desc": "Tình huống: 2 cánh xanh lá–đỏ (của FL) cùng ở nửa trên của FR và FL; 2 cánh xanh lá–cam (của FR) cùng ở nửa dưới của FR và FL. Cách làm: Dw lệch lớp dưới → R F' U R' F lật cạnh FR tại chỗ (đổi cánh trên ↔ dưới) và đảo các cạnh UL, DF, UB, DR — có đụng cạnh tầng dưới, nên chỉ dùng khi mọi cạnh khác đã ghép (lúc đó vị trí của chúng chưa quan trọng) → Dw' trả lớp: cả FR và FL được ghép, tâm trở lại như cũ.",
    "tags": [
-    "Cạnh",
-    "DB",
+    "L2E",
+    "FR + FL"
+   ],
+   "kind": "edge",
+   "hl": "edges",
+   "hlEdges": [
     "FR",
-    "UB"
+    "FL"
    ],
-   "kind": "wing",
    "special": false,
-   "id": "b4-21"
-  },
-  {
-   "group": "SPECIAL",
-   "alg": "R 2U R' 2D' R 2U' R' 2D",
-   "title": "Tâm — ca đặc biệt 1",
-   "desc": "Chuyển ô tâm: Sau (phải-dưới) → Sau (phải-trên); Sau (phải-trên) → Phải (dưới-trước); Phải (dưới-trước) → Sau (phải-dưới). Góc, cạnh và các ô tâm khác giữ nguyên. Hai trong ba ô tâm nằm trên cùng một mặt.",
-   "tags": [
-    "Tâm",
-    "Đặc biệt"
-   ],
-   "kind": "xcenter",
-   "special": true,
-   "id": "b4-22"
-  },
-  {
-   "group": "SPECIAL",
-   "alg": "R 2U' R' 2D R 2U R' 2D'",
-   "title": "Tâm — ca đặc biệt 2",
-   "desc": "Chuyển ô tâm: Trước (trái-dưới) → Trước (trái-trên); Trước (trái-trên) → Phải (dưới-trước); Phải (dưới-trước) → Trước (trái-dưới). Góc, cạnh và các ô tâm khác giữ nguyên. Hai trong ba ô tâm nằm trên cùng một mặt.",
-   "tags": [
-    "Tâm",
-    "Đặc biệt"
-   ],
-   "kind": "xcenter",
-   "special": true,
-   "id": "b4-23"
-  },
-  {
-   "group": "SPECIAL",
-   "alg": "L 2U L' 2D' L 2U' L' 2D",
-   "title": "Tâm — ca đặc biệt 3",
-   "desc": "Chuyển ô tâm: Trái (dưới-sau) → Trước (trái-dưới); Trước (trái-dưới) → Trước (trái-trên); Trước (trái-trên) → Trái (dưới-sau). Góc, cạnh và các ô tâm khác giữ nguyên. Hai trong ba ô tâm nằm trên cùng một mặt.",
-   "tags": [
-    "Tâm",
-    "Đặc biệt"
-   ],
-   "kind": "xcenter",
-   "special": true,
-   "id": "b4-24"
+   "id": "b4s-16"
   },
   {
    "group": "SPECIAL",
@@ -356,7 +258,7 @@ window.BigData = {
     "Chỉ có trên 4×4"
    ],
    "after": "OLL 23",
-   "id": "b4-25"
+   "id": "b4s-17"
   },
   {
    "group": "SPECIAL",
@@ -374,7 +276,7 @@ window.BigData = {
     "Chỉ có trên 4×4"
    ],
    "after": "OLL 23",
-   "id": "b4-26"
+   "id": "b4s-18"
   },
   {
    "group": "SPECIAL",
@@ -389,7 +291,7 @@ window.BigData = {
     "Chỉ có trên 4×4"
    ],
    "after": "Góc: đã đúng chỗ · Cạnh: hoán đổi 2 cạnh đối diện",
-   "id": "b4-27"
+   "id": "b4s-19"
   }
  ],
  "5": [
@@ -403,7 +305,7 @@ window.BigData = {
    ],
    "kind": "notation",
    "demo": true,
-   "id": "b5-1"
+   "id": "b5s-1"
   },
   {
    "group": "Ký hiệu lớp rộng & lớp trong",
@@ -415,7 +317,7 @@ window.BigData = {
    ],
    "kind": "notation",
    "demo": true,
-   "id": "b5-2"
+   "id": "b5s-2"
   },
   {
    "group": "Ký hiệu lớp rộng & lớp trong",
@@ -427,7 +329,7 @@ window.BigData = {
    ],
    "kind": "notation",
    "demo": true,
-   "id": "b5-3"
+   "id": "b5s-3"
   },
   {
    "group": "Ký hiệu lớp rộng & lớp trong",
@@ -439,7 +341,7 @@ window.BigData = {
    ],
    "kind": "notation",
    "demo": true,
-   "id": "b5-4"
+   "id": "b5s-4"
   },
   {
    "group": "Ký hiệu lớp rộng & lớp trong",
@@ -451,389 +353,255 @@ window.BigData = {
    ],
    "kind": "notation",
    "demo": true,
-   "id": "b5-5"
+   "id": "b5s-5"
   },
   {
-   "group": "Bước 1a · Tâm chéo (X-center)",
-   "alg": "R 2U R' 2B' R 2U' R' 2B",
-   "title": "X-center 1",
-   "desc": "Chuyển ô tâm: Trái (trên-sau) → Dưới (trái-sau); Dưới (trái-sau) → Trước (trái-trên); Trước (trái-trên) → Trái (trên-sau). Góc, cạnh và các ô tâm khác giữ nguyên.",
+   "sec": "centers",
+   "group": "Hai tâm cuối (L2C) — ghép thanh 1×3",
+   "title": "Ghép thanh — đưa thanh từ trước lên trên (U)",
+   "alg": "Rw U Rw'",
+   "desc": "Thao tác nền tảng của L2C 5×5: cột bên phải của mặt trước (1 thanh 1×3 gồm 2 tâm chéo + 1 tâm chữ thập) lên mặt trên, xoay U, rồi đưa cột về. Mặt trên còn 1 tâm chéo + 1 tâm chữ thập màu xanh lá xếp thành một thanh; mặt trước còn 1 tâm chéo + 1 tâm chữ thập màu vàng xếp thành một thanh. 4 tâm còn lại đã xong và giữ nguyên.",
    "tags": [
-    "Tâm chéo",
-    "Trái",
-    "Dưới",
-    "Trước"
+    "L2C",
+    "Ghép thanh"
    ],
-   "kind": "xcenter",
+   "kind": "center",
+   "hl": "centers",
    "special": false,
-   "id": "b5-6"
+   "id": "b5s-6"
   },
   {
-   "group": "Bước 1a · Tâm chéo (X-center)",
-   "alg": "R 2U R' 2B2 R 2U' R' 2B2",
-   "title": "X-center 2",
-   "desc": "Chuyển ô tâm: Trái (trên-sau) → Phải (dưới-sau); Phải (dưới-sau) → Trước (trái-trên); Trước (trái-trên) → Trái (trên-sau). Góc, cạnh và các ô tâm khác giữ nguyên.",
+   "sec": "centers",
+   "group": "Hai tâm cuối (L2C) — ghép thanh 1×3",
+   "title": "Ghép thanh — đưa thanh từ trước lên trên (U')",
+   "alg": "Rw U' Rw'",
+   "desc": "Thao tác nền tảng của L2C 5×5: cột bên phải của mặt trước (1 thanh 1×3 gồm 2 tâm chéo + 1 tâm chữ thập) lên mặt trên, xoay U, rồi đưa cột về. Mặt trên còn 1 tâm chéo + 1 tâm chữ thập màu xanh lá xếp thành một thanh; mặt trước còn 1 tâm chéo + 1 tâm chữ thập màu vàng xếp thành một thanh. 4 tâm còn lại đã xong và giữ nguyên.",
    "tags": [
-    "Tâm chéo",
-    "Trái",
-    "Phải",
-    "Trước"
+    "L2C",
+    "Ghép thanh"
    ],
-   "kind": "xcenter",
+   "kind": "center",
+   "hl": "centers",
    "special": false,
-   "id": "b5-7"
+   "id": "b5s-7"
   },
   {
-   "group": "Bước 1a · Tâm chéo (X-center)",
-   "alg": "R 2U' R' 2D' R 2U R' 2D",
-   "title": "X-center 3",
-   "desc": "Chuyển ô tâm: Trước (trái-trên) → Phải (dưới-trước); Phải (dưới-trước) → Sau (phải-dưới); Sau (phải-dưới) → Trước (trái-trên). Góc, cạnh và các ô tâm khác giữ nguyên.",
+   "sec": "centers",
+   "group": "Hai tâm cuối (L2C) — ghép thanh 1×3",
+   "title": "Đổi thanh — 2 thanh 1×3 đổi chỗ (U2)",
+   "alg": "Rw U2 Rw'",
+   "desc": "Thao tác nền tảng của L2C 5×5: cột bên phải của mặt trước (1 thanh 1×3 gồm 2 tâm chéo + 1 tâm chữ thập) lên mặt trên, xoay U, rồi đưa cột về. Mặt trên còn 2 tâm chéo + 1 tâm chữ thập màu xanh lá; mặt trước còn 2 tâm chéo + 1 tâm chữ thập màu vàng. 4 tâm còn lại đã xong và giữ nguyên.",
    "tags": [
-    "Tâm chéo",
-    "Trước",
-    "Phải",
-    "Sau"
+    "L2C",
+    "Ghép thanh"
    ],
-   "kind": "xcenter",
+   "kind": "center",
+   "hl": "centers",
    "special": false,
-   "id": "b5-8"
+   "id": "b5s-8"
   },
   {
-   "group": "Bước 1a · Tâm chéo (X-center)",
-   "alg": "L 2U L' 2F' L 2U' L' 2F",
-   "title": "X-center 4",
-   "desc": "Chuyển ô tâm: Dưới (phải-trước) → Sau (phải-trên); Sau (phải-trên) → Phải (trên-trước); Phải (trên-trước) → Dưới (phải-trước). Góc, cạnh và các ô tâm khác giữ nguyên.",
+   "sec": "centers",
+   "group": "Sửa ô lẻ cuối — tâm chéo",
+   "title": "Sửa tâm chéo 1",
+   "alg": "Rw U2 Rw' U' Rw U' Rw'",
+   "desc": "Chỉ còn tâm chéo lẫn nhau giữa mặt trên và mặt trước, mọi ô khác đã xong. Mặt trên còn 1 tâm chéo màu xanh lá; mặt trước còn 1 tâm chéo màu vàng. 4 tâm còn lại đã xong và giữ nguyên.",
    "tags": [
-    "Tâm chéo",
-    "Dưới",
-    "Sau",
-    "Phải"
+    "L2C",
+    "Tâm chéo"
    ],
-   "kind": "xcenter",
+   "kind": "center",
+   "hl": "centers",
    "special": false,
-   "id": "b5-9"
+   "id": "b5s-9"
   },
   {
-   "group": "Bước 1a · Tâm chéo (X-center)",
-   "alg": "L 2U L' 2F2 L 2U' L' 2F2",
-   "title": "X-center 5",
-   "desc": "Chuyển ô tâm: Trái (dưới-trước) → Sau (phải-trên); Sau (phải-trên) → Phải (trên-trước); Phải (trên-trước) → Trái (dưới-trước). Góc, cạnh và các ô tâm khác giữ nguyên.",
+   "sec": "centers",
+   "group": "Sửa ô lẻ cuối — tâm chéo",
+   "title": "Sửa tâm chéo 2",
+   "alg": "Rw U' Rw' U2 Rw U' Rw'",
+   "desc": "Chỉ còn tâm chéo lẫn nhau giữa mặt trên và mặt trước, mọi ô khác đã xong. Mặt trên còn 2 tâm chéo màu xanh lá xếp thành đường chéo; mặt trước còn 2 tâm chéo màu vàng xếp thành một thanh. 4 tâm còn lại đã xong và giữ nguyên.",
    "tags": [
-    "Tâm chéo",
-    "Trái",
-    "Sau",
-    "Phải"
+    "L2C",
+    "Tâm chéo"
    ],
-   "kind": "xcenter",
+   "kind": "center",
+   "hl": "centers",
    "special": false,
-   "id": "b5-10"
+   "id": "b5s-10"
   },
   {
-   "group": "Bước 1a · Tâm chéo (X-center)",
-   "alg": "L 2U' L' 2D' L 2U L' 2D",
-   "title": "X-center 6",
-   "desc": "Chuyển ô tâm: Trái (dưới-sau) → Trước (trái-dưới); Trước (trái-dưới) → Sau (phải-trên); Sau (phải-trên) → Trái (dưới-sau). Góc, cạnh và các ô tâm khác giữ nguyên.",
+   "sec": "centers",
+   "group": "Sửa ô lẻ cuối — tâm chéo",
+   "title": "Sửa tâm chéo 3",
+   "alg": "3Rw U' 3Rw' U2 Rw' F' Rw",
+   "desc": "Chỉ còn tâm chéo lẫn nhau giữa mặt trên và mặt trước, mọi ô khác đã xong. Mặt trên còn 2 tâm chéo màu xanh lá xếp thành một thanh; mặt trước còn 2 tâm chéo màu vàng xếp thành đường chéo. 4 tâm còn lại đã xong và giữ nguyên.",
    "tags": [
-    "Tâm chéo",
-    "Trái",
-    "Trước",
-    "Sau"
+    "L2C",
+    "Tâm chéo"
    ],
-   "kind": "xcenter",
+   "kind": "center",
+   "hl": "centers",
    "special": false,
-   "id": "b5-11"
+   "id": "b5s-11"
   },
   {
-   "group": "Bước 1b · Tâm chữ thập (T-center)",
-   "alg": "R 2U R' 3U' R 2U' R' 3U",
-   "title": "T-center 1",
-   "desc": "Chuyển ô tâm: Trước (trái) → Sau (trên); Sau (trên) → Phải (trước); Phải (trước) → Trước (trái). Góc, cạnh và các ô tâm khác giữ nguyên.",
+   "sec": "centers",
+   "group": "Sửa ô lẻ cuối — tâm chữ thập",
+   "title": "Sửa tâm chữ thập 1",
+   "alg": "3R U' 3R'",
+   "desc": "Chỉ còn tâm chữ thập lẫn nhau giữa mặt trên và mặt trước, mọi ô khác đã xong. Mặt trên còn 2 tâm chữ thập màu xanh lá xếp thành một thanh; mặt trước còn 2 tâm chữ thập màu vàng xếp thành một thanh. 4 tâm còn lại đã xong và giữ nguyên.",
    "tags": [
-    "Tâm chữ thập",
-    "Trước",
-    "Sau",
-    "Phải"
+    "L2C",
+    "Tâm chữ thập"
    ],
-   "kind": "tcenter",
+   "kind": "center",
+   "hl": "centers",
    "special": false,
-   "id": "b5-12"
+   "id": "b5s-12"
   },
   {
-   "group": "Bước 1b · Tâm chữ thập (T-center)",
-   "alg": "R 2U R' 3U2 R 2U' R' 3U2",
-   "title": "T-center 2",
-   "desc": "Chuyển ô tâm: Trái (sau) → Sau (trên); Sau (trên) → Phải (trước); Phải (trước) → Trái (sau). Góc, cạnh và các ô tâm khác giữ nguyên.",
+   "sec": "centers",
+   "group": "Sửa ô lẻ cuối — tâm chữ thập",
+   "title": "Sửa tâm chữ thập 2",
+   "alg": "3Rw U 3R' U' Rw'",
+   "desc": "Chỉ còn tâm chữ thập lẫn nhau giữa mặt trên và mặt trước, mọi ô khác đã xong. Mặt trên còn 2 tâm chữ thập màu xanh lá xếp thành đường chéo; mặt trước còn 2 tâm chữ thập màu vàng xếp thành một thanh. 4 tâm còn lại đã xong và giữ nguyên.",
    "tags": [
-    "Tâm chữ thập",
-    "Trái",
-    "Sau",
-    "Phải"
+    "L2C",
+    "Tâm chữ thập"
    ],
-   "kind": "tcenter",
+   "kind": "center",
+   "hl": "centers",
    "special": false,
-   "id": "b5-13"
+   "id": "b5s-13"
   },
   {
-   "group": "Bước 1b · Tâm chữ thập (T-center)",
-   "alg": "R 2U R' 3F R 2U' R' 3F'",
-   "title": "T-center 3",
-   "desc": "Chuyển ô tâm: Trái (trên) → Dưới (trái); Dưới (trái) → Trước (trên); Trước (trên) → Trái (trên). Góc, cạnh và các ô tâm khác giữ nguyên.",
+   "sec": "centers",
+   "group": "Sửa ô lẻ cuối — tâm chữ thập",
+   "title": "Sửa tâm chữ thập 3",
+   "alg": "Rw U 3R U' 3Rw'",
+   "desc": "Chỉ còn tâm chữ thập lẫn nhau giữa mặt trên và mặt trước, mọi ô khác đã xong. Mặt trên còn 2 tâm chữ thập màu xanh lá xếp thành một thanh; mặt trước còn 2 tâm chữ thập màu vàng xếp thành đường chéo. 4 tâm còn lại đã xong và giữ nguyên.",
    "tags": [
-    "Tâm chữ thập",
-    "Trái",
-    "Dưới",
-    "Trước"
+    "L2C",
+    "Tâm chữ thập"
    ],
-   "kind": "tcenter",
+   "kind": "center",
+   "hl": "centers",
    "special": false,
-   "id": "b5-14"
+   "id": "b5s-14"
   },
   {
-   "group": "Bước 1b · Tâm chữ thập (T-center)",
-   "alg": "L 2U L' 3U' L 2U' L' 3U",
-   "title": "T-center 4",
-   "desc": "Chuyển ô tâm: Trái (sau) → Sau (phải); Sau (phải) → Trước (trên); Trước (trên) → Trái (sau). Góc, cạnh và các ô tâm khác giữ nguyên.",
+   "sec": "edges",
+   "group": "Ghép cạnh 3-2-3 (Yau)",
+   "title": "Flip-flop — lệch lớp trên",
+   "alg": "Uw' R U R' F R' F' R Uw",
+   "desc": "Tình huống: 2 cánh xanh lá–đỏ (của FL) cùng ở nửa dưới của FL và FR; 2 cánh xanh lá–cam (của FR) cùng ở nửa trên của FL và FR; cạnh giữa ở FR nằm ngược hướng. Cách làm: Uw' lệch lớp trên → R U R' F R' F' R lật cạnh FR tại chỗ (đổi cánh trên ↔ dưới) và đảo các cạnh UL, UB, UF, UR — không đụng cạnh tầng dưới, nên giữ nguyên 3 cạnh cross đã làm trong phương pháp Yau → Uw trả lớp: cả FL và FR được ghép, tâm trở lại như cũ.",
    "tags": [
-    "Tâm chữ thập",
-    "Trái",
-    "Sau",
-    "Trước"
+    "3-2-3",
+    "FL + FR"
    ],
-   "kind": "tcenter",
-   "special": false,
-   "id": "b5-15"
-  },
-  {
-   "group": "Bước 1b · Tâm chữ thập (T-center)",
-   "alg": "L 2U L' 3U2 L 2U' L' 3U2",
-   "title": "T-center 5",
-   "desc": "Chuyển ô tâm: Trái (sau) → Phải (trước); Phải (trước) → Trước (trên); Trước (trên) → Trái (sau). Góc, cạnh và các ô tâm khác giữ nguyên.",
-   "tags": [
-    "Tâm chữ thập",
-    "Trái",
-    "Phải",
-    "Trước"
-   ],
-   "kind": "tcenter",
-   "special": false,
-   "id": "b5-16"
-  },
-  {
-   "group": "Bước 1b · Tâm chữ thập (T-center)",
-   "alg": "L 2U L' 3F L 2U' L' 3F'",
-   "title": "T-center 6",
-   "desc": "Chuyển ô tâm: Trên (trái) → Sau (trên); Sau (trên) → Phải (trên); Phải (trên) → Trên (trái). Góc, cạnh và các ô tâm khác giữ nguyên.",
-   "tags": [
-    "Tâm chữ thập",
-    "Trên",
-    "Sau",
-    "Phải"
-   ],
-   "kind": "tcenter",
-   "special": false,
-   "id": "b5-17"
-  },
-  {
-   "group": "Bước 2a · Cạnh ngoài (wing)",
-   "alg": "R U R' 2D R U' R' 2D'",
-   "title": "Wing 1",
-   "desc": "Hoán vị vòng 3 cánh cạnh: FL (dưới) → UB (phải); UB (phải) → FR (dưới); FR (dưới) → FL (dưới). Góc, tâm và các cạnh khác giữ nguyên.",
-   "tags": [
-    "Cạnh ngoài",
+   "kind": "edge",
+   "hl": "edges",
+   "hlEdges": [
     "FL",
-    "UB",
     "FR"
    ],
-   "kind": "wing",
    "special": false,
-   "id": "b5-18"
+   "id": "b5s-15"
   },
   {
-   "group": "Bước 2a · Cạnh ngoài (wing)",
-   "alg": "R U R' 2D' R U' R' 2D",
-   "title": "Wing 2",
-   "desc": "Hoán vị vòng 3 cánh cạnh: UB (phải) → FR (dưới); FR (dưới) → BR (dưới); BR (dưới) → UB (phải). Góc, tâm và các cạnh khác giữ nguyên.",
+   "sec": "edges",
+   "group": "Ghép cạnh 3-2-3 (Yau)",
+   "title": "Flip-flop — lệch lớp dưới",
+   "alg": "Dw R U R' F R' F' R Dw'",
+   "desc": "Tình huống: 2 cánh xanh lá–đỏ (của FL) cùng ở nửa trên của FR và FL; 2 cánh xanh lá–cam (của FR) cùng ở nửa dưới của FR và FL; cạnh giữa ở FR nằm ngược hướng. Cách làm: Dw lệch lớp dưới → R U R' F R' F' R lật cạnh FR tại chỗ (đổi cánh trên ↔ dưới) và đảo các cạnh UL, UB, UF, UR — không đụng cạnh tầng dưới, nên giữ nguyên 3 cạnh cross đã làm trong phương pháp Yau → Dw' trả lớp: cả FR và FL được ghép, tâm trở lại như cũ.",
    "tags": [
-    "Cạnh ngoài",
-    "UB",
+    "3-2-3",
+    "FR + FL"
+   ],
+   "kind": "edge",
+   "hl": "edges",
+   "hlEdges": [
     "FR",
-    "BR"
+    "FL"
    ],
-   "kind": "wing",
    "special": false,
-   "id": "b5-19"
+   "id": "b5s-16"
   },
   {
-   "group": "Bước 2a · Cạnh ngoài (wing)",
-   "alg": "R U R' 2D2 R U' R' 2D2",
-   "title": "Wing 3",
-   "desc": "Hoán vị vòng 3 cánh cạnh: BL (dưới) → UB (phải); UB (phải) → FR (dưới); FR (dưới) → BL (dưới). Góc, tâm và các cạnh khác giữ nguyên.",
+   "sec": "edges",
+   "group": "Hai cạnh cuối (L2E)",
+   "title": "L2E — lệch lớp trên",
+   "alg": "Uw' R F' U R' F Uw",
+   "desc": "Tình huống: 2 cánh xanh lá–đỏ (của FL) cùng ở nửa dưới của FL và FR; 2 cánh xanh lá–cam (của FR) cùng ở nửa trên của FL và FR; cạnh giữa ở FR nằm ngược hướng. Cách làm: Uw' lệch lớp trên → R F' U R' F lật cạnh FR tại chỗ (đổi cánh trên ↔ dưới) và đảo các cạnh UL, DF, UB, DR — có đụng cạnh tầng dưới, nên chỉ dùng khi mọi cạnh khác đã ghép (lúc đó vị trí của chúng chưa quan trọng) → Uw trả lớp: cả FL và FR được ghép, tâm trở lại như cũ.",
    "tags": [
-    "Cạnh ngoài",
-    "BL",
-    "UB",
+    "L2E",
+    "FL + FR"
+   ],
+   "kind": "edge",
+   "hl": "edges",
+   "hlEdges": [
+    "FL",
     "FR"
    ],
-   "kind": "wing",
    "special": false,
-   "id": "b5-20"
+   "id": "b5s-17"
   },
   {
-   "group": "Bước 2a · Cạnh ngoài (wing)",
-   "alg": "L U L' 2D L U' L' 2D'",
-   "title": "Wing 4",
-   "desc": "Hoán vị vòng 3 cánh cạnh: BL (dưới) → BR (dưới); BR (dưới) → UF (trái); UF (trái) → BL (dưới). Góc, tâm và các cạnh khác giữ nguyên.",
+   "sec": "edges",
+   "group": "Hai cạnh cuối (L2E)",
+   "title": "L2E — lệch lớp dưới (hay dùng nhất)",
+   "alg": "Dw R F' U R' F Dw'",
+   "desc": "Tình huống: 2 cánh xanh lá–đỏ (của FL) cùng ở nửa trên của FR và FL; 2 cánh xanh lá–cam (của FR) cùng ở nửa dưới của FR và FL; cạnh giữa ở FR nằm ngược hướng. Cách làm: Dw lệch lớp dưới → R F' U R' F lật cạnh FR tại chỗ (đổi cánh trên ↔ dưới) và đảo các cạnh UL, DF, UB, DR — có đụng cạnh tầng dưới, nên chỉ dùng khi mọi cạnh khác đã ghép (lúc đó vị trí của chúng chưa quan trọng) → Dw' trả lớp: cả FR và FL được ghép, tâm trở lại như cũ.",
    "tags": [
-    "Cạnh ngoài",
-    "BL",
-    "BR",
+    "L2E",
+    "FR + FL"
+   ],
+   "kind": "edge",
+   "hl": "edges",
+   "hlEdges": [
+    "FR",
+    "FL"
+   ],
+   "special": false,
+   "id": "b5s-18"
+  },
+  {
+   "sec": "edges",
+   "special": true,
+   "group": "SPECIAL",
+   "title": "Parity cạnh 5×5 — 2 cánh lật so với cạnh giữa",
+   "alg": "Rw2 B2 U2 Lw U2 Rw' U2 Rw U2 F2 Rw F2 Lw' B2 Rw2",
+   "desc": "Gặp ở cạnh cuối cùng khi ghép cạnh 5×5: cạnh giữa đúng nhưng hai cánh hai bên bị lật (ngược màu). Không ghép bằng L2E được — dùng công thức này (chính là công thức parity OLL rút gọn của 4×4, chạy trên 5×5 với Rw = 2 lớp). Tình huống: UF: cánh phải bị lật; cánh trái bị lật.",
+   "tags": [
+    "Parity cạnh",
+    "Chỉ khi ghép cạnh"
+   ],
+   "kind": "edge",
+   "hl": "edges",
+   "hlEdges": [
     "UF"
    ],
-   "kind": "wing",
-   "special": false,
-   "id": "b5-21"
+   "id": "b5s-19"
   },
   {
-   "group": "Bước 2a · Cạnh ngoài (wing)",
-   "alg": "L U L' 2D' L U' L' 2D",
-   "title": "Wing 5",
-   "desc": "Hoán vị vòng 3 cánh cạnh: BL (dưới) → FL (dưới); FL (dưới) → UF (trái); UF (trái) → BL (dưới). Góc, tâm và các cạnh khác giữ nguyên.",
+   "sec": "edges",
+   "special": true,
+   "group": "SPECIAL",
+   "title": "Parity cạnh 5×5 — tráo cánh giữa 2 cạnh đối diện",
+   "alg": "Rw U2 Rw U2 F2 Rw F2 Lw' U2 Lw U2 Rw2",
+   "desc": "Hai cạnh UF và UB tráo cánh cho nhau (cánh UF nằm ở UB và ngược lại) mà L2E không xử lý gọn được. Tình huống: UF: nửa trái là cánh vàng–xanh dương (của UB) · UB: nửa trái là cánh vàng–xanh lá (của UF).",
    "tags": [
-    "Cạnh ngoài",
-    "BL",
-    "FL",
-    "UF"
+    "Parity cạnh",
+    "Chỉ khi ghép cạnh"
    ],
-   "kind": "wing",
-   "special": false,
-   "id": "b5-22"
-  },
-  {
-   "group": "Bước 2a · Cạnh ngoài (wing)",
-   "alg": "L U L' 2D2 L U' L' 2D2",
-   "title": "Wing 6",
-   "desc": "Hoán vị vòng 3 cánh cạnh: BL (dưới) → FR (dưới); FR (dưới) → UF (trái); UF (trái) → BL (dưới). Góc, tâm và các cạnh khác giữ nguyên.",
-   "tags": [
-    "Cạnh ngoài",
-    "BL",
-    "FR",
-    "UF"
-   ],
-   "kind": "wing",
-   "special": false,
-   "id": "b5-23"
-  },
-  {
-   "group": "Bước 2b · Cạnh giữa",
-   "alg": "R U R' 3U R U' R' 3U'",
-   "title": "Cạnh giữa 1",
-   "desc": "Hoán vị vòng 3 cánh cạnh: UB (giữa) → FR (giữa); FR (giữa) → BR (giữa); BR (giữa) → UB (giữa). Góc, tâm và các cạnh khác giữ nguyên.",
-   "tags": [
-    "Cạnh giữa",
-    "UB",
-    "FR",
-    "BR"
-   ],
-   "kind": "mid-edge",
-   "special": false,
-   "id": "b5-24"
-  },
-  {
-   "group": "Bước 2b · Cạnh giữa",
-   "alg": "R U R' 3U' R U' R' 3U",
-   "title": "Cạnh giữa 2",
-   "desc": "Hoán vị vòng 3 cánh cạnh: FL (giữa) → UB (giữa); UB (giữa) → FR (giữa); FR (giữa) → FL (giữa). Góc, tâm và các cạnh khác giữ nguyên.",
-   "tags": [
-    "Cạnh giữa",
-    "FL",
-    "UB",
-    "FR"
-   ],
-   "kind": "mid-edge",
-   "special": false,
-   "id": "b5-25"
-  },
-  {
-   "group": "Bước 2b · Cạnh giữa",
-   "alg": "R U R' 3U2 R U' R' 3U2",
-   "title": "Cạnh giữa 3",
-   "desc": "Hoán vị vòng 3 cánh cạnh: BL (giữa) → UB (giữa); UB (giữa) → FR (giữa); FR (giữa) → BL (giữa). Góc, tâm và các cạnh khác giữ nguyên.",
-   "tags": [
-    "Cạnh giữa",
-    "BL",
-    "UB",
-    "FR"
-   ],
-   "kind": "mid-edge",
-   "special": false,
-   "id": "b5-26"
-  },
-  {
-   "group": "Bước 2b · Cạnh giữa",
-   "alg": "R U' R' 3U R U R' 3U'",
-   "title": "Cạnh giữa 4",
-   "desc": "Hoán vị vòng 3 cánh cạnh: UF (giữa) → FR (giữa); FR (giữa) → BR (giữa); BR (giữa) → UF (giữa). Góc, tâm và các cạnh khác giữ nguyên.",
-   "tags": [
-    "Cạnh giữa",
+   "kind": "edge",
+   "hl": "edges",
+   "hlEdges": [
     "UF",
-    "FR",
-    "BR"
+    "UB"
    ],
-   "kind": "mid-edge",
-   "special": false,
-   "id": "b5-27"
-  },
-  {
-   "group": "SPECIAL",
-   "alg": "R 2U2 R' 2D2 R 2U2 R' 2D2",
-   "title": "X-center — ca đặc biệt 1",
-   "desc": "Chuyển ô tâm: Trái (dưới-sau) → Trái (trên-sau); Trái (trên-sau) → Phải (dưới-trước); Phải (dưới-trước) → Trái (dưới-sau). Góc, cạnh và các ô tâm khác giữ nguyên. Hai trong ba ô tâm nằm trên cùng một mặt.",
-   "tags": [
-    "Tâm chéo",
-    "Đặc biệt"
-   ],
-   "kind": "xcenter",
-   "special": true,
-   "id": "b5-28"
-  },
-  {
-   "group": "SPECIAL",
-   "alg": "R 2U2 R' 2B2 R 2U2 R' 2B2",
-   "title": "X-center — ca đặc biệt 2",
-   "desc": "Chuyển ô tâm: Trái (trên-sau) → Phải (dưới-sau); Phải (dưới-sau) → Phải (dưới-trước); Phải (dưới-trước) → Trái (trên-sau). Góc, cạnh và các ô tâm khác giữ nguyên. Hai trong ba ô tâm nằm trên cùng một mặt.",
-   "tags": [
-    "Tâm chéo",
-    "Đặc biệt"
-   ],
-   "kind": "xcenter",
-   "special": true,
-   "id": "b5-29"
-  },
-  {
-   "group": "SPECIAL",
-   "alg": "R 2U R' 3U R 2U' R' 3U'",
-   "title": "T-center — ca đặc biệt 1",
-   "desc": "Chuyển ô tâm: Sau (trên) → Phải (trước); Phải (trước) → Sau (phải); Sau (phải) → Sau (trên). Góc, cạnh và các ô tâm khác giữ nguyên. Hai trong ba ô tâm nằm trên cùng một mặt.",
-   "tags": [
-    "Tâm chữ thập",
-    "Đặc biệt"
-   ],
-   "kind": "tcenter",
-   "special": true,
-   "id": "b5-30"
-  },
-  {
-   "group": "SPECIAL",
-   "alg": "R 2U' R' 3U' R 2U R' 3U",
-   "title": "T-center — ca đặc biệt 2",
-   "desc": "Chuyển ô tâm: Trước (trái) → Trước (trên); Trước (trên) → Phải (trước); Phải (trước) → Trước (trái). Góc, cạnh và các ô tâm khác giữ nguyên. Hai trong ba ô tâm nằm trên cùng một mặt.",
-   "tags": [
-    "Tâm chữ thập",
-    "Đặc biệt"
-   ],
-   "kind": "tcenter",
-   "special": true,
-   "id": "b5-31"
+   "id": "b5s-20"
   }
  ]
 };

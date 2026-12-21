@@ -4,7 +4,7 @@
 (function (root) {
   'use strict';
   const C = root.Cube || (typeof require !== 'undefined' ? require('./cube.js') : null);
-  const FACES = C.FACES, rot90 = C.rot90;
+  const FACES = C.FACES, rot90 = C.rot90, rot90InPlace = C.rot90InPlace;
 
   function make(N) {
     const lo = -(N - 1);
@@ -30,7 +30,10 @@
       F: { k: [0, 0, 1], d: p => (N - 1 - p[2]) / 2 }, B: { k: [0, 0, -1], d: p => (p[2] + N - 1) / 2 }
     };
     const mid = (N - 1) / 2;
+    const MOVE_CACHE = Object.create(null);
     function parseMove(t) {
+      const hit = MOVE_CACHE[t];
+      if (hit) return hit;
       let m = /^(\d+)(?:-(\d+))?([RLUDFB])(w?)(2'|2|')?$/.exec(t);
       let a, b, f, suf;
       if (m) { // 2R, 3Rw, 2-3R, 2-3Rw
@@ -52,20 +55,24 @@
               m = /^([xyz])(2'|2|')?$/.exec(t);
               if (!m) throw new Error('Ký hiệu không hợp lệ: ' + t);
               const k = { x: [1, 0, 0], y: [0, 1, 0], z: [0, 0, 1] }[m[1]], s = m[2] || '';
-              return { name: t, base: m[1], q: s === '' ? 1 : s === "'" ? -1 : 2, k, lay: () => true };
+              return (MOVE_CACHE[t] = { name: t, base: m[1], q: s === '' ? 1 : s === "'" ? -1 : 2, k, lay: () => true });
             }
           }
         }
       }
       if (a < 1 || b > N || a > b) throw new Error('Lớp không hợp lệ: ' + t);
       const ax = AX[f];
-      return { name: t, base: f, q: suf === '' ? 1 : suf === "'" ? -1 : 2, k: ax.k, lay: p => { const d = ax.d(p) + 1; return d >= a && d <= b; } };
+      return (MOVE_CACHE[t] = { name: t, base: f, q: suf === '' ? 1 : suf === "'" ? -1 : 2, k: ax.k, lay: p => { const d = ax.d(p) + 1; return d >= a && d <= b; } });
     }
     const tokens = s => s.replace(/[()]/g, ' ').split(/\s+/).filter(Boolean);
     const parseAlg = s => tokens(s).map(parseMove);
     function applyMove(st, mv) {
       const t = ((mv.q % 4) + 4) % 4;
-      for (const s of st) if (mv.lay(s.p)) { s.p = rot90(s.p, mv.k, t); s.n = rot90(s.n, mv.k, t); }
+      const k = mv.k, lay = mv.lay;
+      for (let i = 0; i < st.length; i++) {
+        const s = st[i];
+        if (lay(s.p)) { rot90InPlace(s.p, k, t); rot90InPlace(s.n, k, t); }
+      }
       return st;
     }
     function applyAlg(st, alg) { for (const mv of (typeof alg === 'string' ? parseAlg(alg) : alg)) applyMove(st, mv); return st; }

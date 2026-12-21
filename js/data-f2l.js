@@ -1,9 +1,9 @@
-/* Sinh tự động bởi tools/gen-f2l.js — 41 trường hợp F2L cho rãnh trước-phải. */
+/* Sinh tự động bởi tools/gen-f2l-speed.js — 41 trường hợp F2L cho rãnh trước-phải, công thức kiểu speedcuber (trigger R U R' / F' U F…), đã kiểm chứng bằng mô phỏng. */
 window.F2LData = [
  {
   "id": 1,
   "group": "Góc & cạnh đều ở tầng trên",
-  "alg": "R U' R'"
+  "alg": "U R U' R'"
  },
  {
   "id": 2,
@@ -18,37 +18,37 @@ window.F2LData = [
  {
   "id": 4,
   "group": "Góc & cạnh đều ở tầng trên",
-  "alg": "F' U F"
+  "alg": "U' F' U F"
  },
  {
   "id": 5,
   "group": "Góc & cạnh đều ở tầng trên",
-  "alg": "F' U' F R U R'"
+  "alg": "U2 R U R' U R U' R'"
  },
  {
   "id": 6,
   "group": "Góc & cạnh đều ở tầng trên",
-  "alg": "R U R' F' U' F"
+  "alg": "U2 F' U' F U' F' U F"
  },
  {
   "id": 7,
   "group": "Góc & cạnh đều ở tầng trên",
-  "alg": "R U2 R2 F R F'"
+  "alg": "U R U2 R' U R U' R'"
  },
  {
   "id": 8,
   "group": "Góc & cạnh đều ở tầng trên",
-  "alg": "F' U2 F2 R' F' R"
+  "alg": "U' F' U2 F U' F' U F"
  },
  {
   "id": 9,
   "group": "Góc & cạnh đều ở tầng trên",
-  "alg": "R U' R' U' R U R'"
+  "alg": "U' R U R' U R U R'"
  },
  {
   "id": 10,
   "group": "Góc & cạnh đều ở tầng trên",
-  "alg": "R U' R' U R U R'"
+  "alg": "U' R U' R' U R U R'"
  },
  {
   "id": 11,
@@ -58,17 +58,17 @@ window.F2LData = [
  {
   "id": 12,
   "group": "Góc & cạnh đều ở tầng trên",
-  "alg": "R U R' U2 R U' R'"
+  "alg": "U' R U R' U2 R U' R'"
  },
  {
   "id": 13,
   "group": "Góc & cạnh đều ở tầng trên",
-  "alg": "R U2 R' U2 R U' R'"
+  "alg": "U' R U2 R' U2 R U' R'"
  },
  {
   "id": 14,
   "group": "Góc & cạnh đều ở tầng trên",
-  "alg": "R2 U2 R' U' R U' R2"
+  "alg": "U R2 U2 R' U' R U' R2"
  },
  {
   "id": 15,
@@ -78,7 +78,7 @@ window.F2LData = [
  {
   "id": 16,
   "group": "Góc & cạnh đều ở tầng trên",
-  "alg": "R U' R' U F' U' F"
+  "alg": "U' R U' R' U F' U' F"
  },
  {
   "id": 17,
@@ -98,12 +98,12 @@ window.F2LData = [
  {
   "id": 20,
   "group": "Góc & cạnh đều ở tầng trên",
-  "alg": "R2 U2 F R2 F' U2 R2"
+  "alg": "U F' U2 F U2 F' U F"
  },
  {
   "id": 21,
   "group": "Góc & cạnh đều ở tầng trên",
-  "alg": "F' U F U' F' U' F"
+  "alg": "U F' U F U' F' U' F"
  },
  {
   "id": 22,
@@ -113,62 +113,62 @@ window.F2LData = [
  {
   "id": 23,
   "group": "Góc & cạnh đều ở tầng trên",
-  "alg": "F' U' F U2 F' U F"
+  "alg": "U F' U' F U2 F' U F"
  },
  {
   "id": 24,
   "group": "Góc & cạnh đều ở tầng trên",
-  "alg": "F2 U2 F U F' U F2"
+  "alg": "R' F R F' U' F' U' F"
  },
  {
   "id": 25,
   "group": "Góc ở rãnh, cạnh ở tầng trên",
-  "alg": "F' U F R U R'"
+  "alg": "R U R' U' R U R'"
  },
  {
   "id": 26,
   "group": "Góc ở rãnh, cạnh ở tầng trên",
-  "alg": "R U' R' F' U' F"
+  "alg": "F' U' F U F' U' F"
  },
  {
   "id": 27,
   "group": "Góc ở rãnh, cạnh ở tầng trên",
-  "alg": "R U' R2 F R F'"
+  "alg": "R U' R' U R U' R'"
  },
  {
   "id": 28,
   "group": "Góc ở rãnh, cạnh ở tầng trên",
-  "alg": "R U2 R' F' U2 F"
+  "alg": "F' U F U' F' U F"
  },
  {
   "id": 29,
   "group": "Góc ở rãnh, cạnh ở tầng trên",
-  "alg": "R' F R F' R U R'"
+  "alg": "U2 F' U F U R U' R'"
  },
  {
   "id": 30,
   "group": "Góc ở rãnh, cạnh ở tầng trên",
-  "alg": "R U' R' F R' F' R"
+  "alg": "U2 R U' R' U' F' U F"
  },
  {
   "id": 31,
   "group": "Cạnh ở rãnh, góc ở tầng trên",
-  "alg": "F' U F R U2 R'"
+  "alg": "R U' R' U F' U F"
  },
  {
   "id": 32,
   "group": "Cạnh ở rãnh, góc ở tầng trên",
-  "alg": "R U' R' U2 R U' R'"
+  "alg": "U' R U' R' U2 R U' R'"
  },
  {
   "id": 33,
   "group": "Cạnh ở rãnh, góc ở tầng trên",
-  "alg": "R U R' U2 R U R'"
+  "alg": "U' R U2 R' U R U R'"
  },
  {
   "id": 34,
   "group": "Cạnh ở rãnh, góc ở tầng trên",
-  "alg": "R2 U R2 U R2 U2 R2"
+  "alg": "U R U' R' U R U' R' U R U' R'"
  },
  {
   "id": 35,
@@ -178,7 +178,7 @@ window.F2LData = [
  {
   "id": 36,
   "group": "Cạnh ở rãnh, góc ở tầng trên",
-  "alg": "F' U' F U' R U R'"
+  "alg": "F' U' F U R U' R'"
  },
  {
   "id": 37,
@@ -188,7 +188,7 @@ window.F2LData = [
  {
   "id": 38,
   "group": "Góc & cạnh đều ở rãnh",
-  "alg": "R2 U2 R' U' R U' R' U2 R'"
+  "alg": "R U' R' U' R U R' U2 R U' R'"
  },
  {
   "id": 39,
@@ -203,6 +203,6 @@ window.F2LData = [
  {
   "id": 41,
   "group": "Góc & cạnh đều ở rãnh",
-  "alg": "R U' R U2 F R2 F' U2 R2"
+  "alg": "R2 U2 F R2 F' U2 R' U R'"
  }
 ];
