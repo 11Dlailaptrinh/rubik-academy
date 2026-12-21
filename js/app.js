@@ -1287,6 +1287,7 @@
   const modal = $('#modal'), sheet = $('#sheet');
   function closeModal() {
     if (modal.classList.contains('hidden')) return;
+    modalCtx?.trainer?.destroy();
     modal.classList.add('hidden'); if (player) { player.destroy(); player = null; }
     const cb = modalCtx && modalCtx.onClose; modalCtx = null; cb && cb();
   }
@@ -1294,6 +1295,11 @@
   document.addEventListener('keydown', e => {
     if (modal.classList.contains('hidden') || !player) return;
     if (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT' || e.target.tagName === 'TEXTAREA') return;
+    if (e.target.closest('.case-trainer')) {
+      if (e.key === 'Escape') closeModal();
+      return;
+    }
+    if ([' ','ArrowRight','ArrowLeft'].includes(e.key)) modalCtx?.trainer?.stop();
     if (e.key === 'Escape') closeModal();
     else if (e.key === ' ') { e.preventDefault(); player.toggle(); }
     else if (e.key === 'ArrowRight') player.next();
@@ -1343,6 +1349,7 @@
   }
 
   function openDetail(it, list, onClose) {
+    modalCtx?.trainer?.destroy();
     const base = it.base || it, idx = list.indexOf(base);
     const vars = base.N ? [] : base.variants || [], vi = it.vi || 0;
     modalCtx = { onClose };
@@ -1364,6 +1371,7 @@
           <div class="ctrls"><button class="btn" data-v="front">Nhìn trước</button><button class="btn" data-v="back">Nhìn sau</button><button class="btn" data-v="top">Nhìn từ trên</button>
             ${hasGray ? `<label class="chip" style="cursor:pointer"><input type="checkbox" id="gray" checked> ${it.kind === 'wv' ? 'chỉ hiện vàng / xám' : it.big ? 'làm nổi các mảnh liên quan' : 'làm nổi cặp cần giải'}</label>` : ''}</div>
           <div class="legend" id="stepinfo"></div>
+          ${!it.N && !it.big && !it.impossible && it.play && window.SmartCube && window.CaseTrainer ? '<div class="case-trainer"></div>' : ''}
         </div>
         <div>
           <div class="tags" style="margin-bottom:6px">${it.star ? '<span class="tag star">⭐ 2-look</span>' : ''}${it.tags.map(t => `<span class="tag">${esc(t)}</span>`).join('')}</div>
@@ -1383,7 +1391,7 @@
             ${it.kind === 'basic' || it.big ? '' : `<div>${R.topViewSVG(it.state, viewMode(it), { arrows: it.kind === 'pll', slot: it.slot, N: it.N, state3: it.state3 })}<div class="legend">Nhìn từ trên xuống${it.kind === 'pll' ? '<br>mũi tên: mảnh cần di chuyển tới' : it.kind === 'f2l' ? '<br>chỉ tô màu cặp cần giải' : ''}</div></div>`}
             ${it.impossible ? `<div class="legend"><b style="color:var(--text)">Tạo lại tình huống này:</b><br>không làm được bằng cách xoay — chỉ có thể tháo mảnh ra lắp lại (hoặc vặn góc).</div>` : `<div class="legend">
               <b style="color:var(--text)">Tạo lại tình huống này trên khối thật:</b><br>từ khối đã giải, thực hiện công thức đảo ngược<br>
-              <code style="color:var(--accent)">${it.setup === '' ? '(không cần — bắt đầu từ khối đã giải)' : esc(it.setup ?? C.invertAlg(it.alg))}</code>
+              <code style="color:var(--accent)">${it.setup === '' ? '(không cần — bắt đầu từ khối đã giải)' : esc(it.setup ?? C.invertAlg(it.play))}</code>
             </div>`}
           </div>
           <p style="margin-top:16px" class="ctrls detail-acts"><button class="btn ${learned.has(it.key) ? 'ok' : ''}" id="blearn">${learned.has(it.key) ? '✓ Đã thuộc' : 'Đánh dấu đã thuộc'}</button></p>
@@ -1405,6 +1413,8 @@
     player = new R.Player(canvas, { size: it.N ? 380 : 340, yaw: hasGray ? yawOf() : it.yaw, colorFn: hasGray ? grayFn : undefined, onChange: upd, engine: it.N ? BCUBE.make(it.N) : undefined, N: it.N });
     player.load(it.state, it.play);
     const P = player;
+    const trainerBox = sheet.querySelector('.case-trainer');
+    if (trainerBox) modalCtx.trainer = window.CaseTrainer.mount(trainerBox,it,P,sheet);
     const film = $('#film'), toks = C.tokens(it.play);
     P.states.forEach((s, i) => {
       const f = el(`<button class="fr" title="${i ? 'Sau bước ' + i : 'Trạng thái ban đầu'}"><canvas></canvas><span>${i ? esc(toks[i - 1]) : 'Đầu'}</span></button>`);
