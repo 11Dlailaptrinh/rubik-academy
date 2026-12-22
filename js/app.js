@@ -506,10 +506,10 @@
     $('#pzsw').innerHTML = PUZZLES.map(p => `<a href="#/${p.id}/${lastSec[p.id] || p.sections[0][0]}" class="${p === curPz && !['home', 'timer', 'print'].includes(currentRoute) ? 'on' : p === curPz ? 'cur' : ''}" title="${esc(p.desc)}">${p.name}</a>`).join('');
     const link = (href, on, ic, t, short, key) => {
       const hasP = !!key, pr = hasP && progress(key);
-      return `<a href="${href}" class="${on ? 'on' : ''}"><span class="ic">${ic}</span><span class="lb">${t}</span><span class="lbs">${short || t}</span>${hasP ? ` <small class="cnt" style="margin-left:auto;opacity:.7">${pr.n}/${pr.total}</small><span class="pg"><i style="width:${pr.pct}%"></i></span>` : ''}</a>`;
+      return `<a href="${href}" class="${on ? 'on' : ''}"><span class="ic">${glyph(href.split('/').at(-1))}</span><span class="lb">${t}</span><span class="lbs">${short || t}</span>${hasP ? ` <small class="cnt" style="margin-left:auto;opacity:.7">${pr.n}/${pr.total}</small><span class="pg"><i style="width:${pr.pct}%"></i></span>` : ''}</a>`;
     };
     $('#tabs').innerHTML = link('#/home', currentRoute === 'home', '🏠', 'Trang chủ', 'Trang chủ') + link('#/timer', currentRoute === 'timer', '⏱️', 'Bấm giờ', 'Bấm giờ') + link('#/print', currentRoute === 'print', '🖨️', 'In / Xuất PDF', 'In PDF') +
-      `<div class="navh">${curPz.icon} Khối ${curPz.name}</div>` +
+      `<div class="navh">Khối ${curPz.name}</div>` +
       curPz.sections.map(([sec, t, ic]) => {
         if (curPz.id === '3x3' && cfop.includes(sec)) return '';
         if (sec === 'cfop') return link('#/3x3/cfop', currentRoute === '3x3/cfop' || cfop.some(k => currentRoute === '3x3/' + k), ic, t);
@@ -517,9 +517,32 @@
         return link(`#/${curPz.id}/${sec}`, currentRoute === curPz.id + '/' + sec, ic, t, SHORT[sec], k === 'learn' || (SETS[k] && SETS[k].length) ? k : null);
       }).join('');
     if (side) side.scrollTop = sy;
-    const on = $('#tabs a.on');
-    if (on && matchMedia('(max-width: 700px)').matches) on.scrollIntoView({ inline: 'center', block: 'nearest' });
+    const tabs=$('#tabs');
+    const primary=curPz.id==='3x3'?['home','timer','smart','practice']:['home','timer','intro','centers'];
+    const on=tabs.querySelector('a.on');
+    if(on){
+      on.setAttribute('aria-current','page');
+      const page=on.hash.split('/').at(-1);
+      if(!primary.includes(page))primary[3]=page;
+    }
+    for(const a of tabs.querySelectorAll('a'))a.classList.toggle('quick',primary.includes(a.hash.split('/').at(-1)));
+    const more=el('<button class="more-nav" aria-expanded="false"><svg width="21" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="4" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="20" cy="12" r="2"/></svg><span>Thêm</span></button>');
+    tabs.append(more);
+    function expand(open){
+      tabs.classList.toggle('expanded',open);
+      more.setAttribute('aria-expanded',String(open));
+      more.lastChild.textContent=open?'Thu gọn':'Thêm';
+    }
+    expand(false);
+    more.onclick=()=>expand(!tabs.classList.contains('expanded'));
+    tabs.onclick=e=>{if(e.target.closest('a'))expand(false);};
   }
+  document.addEventListener('pointerdown',e=>{
+    if(!e.target.closest('#tabs'))$('#tabs.expanded .more-nav')?.click();
+  });
+  document.addEventListener('keydown',e=>{
+    if(e.key==='Escape')$('#tabs.expanded .more-nav')?.click();
+  });
 
   function route() {
     closeModal();
@@ -539,6 +562,7 @@
       curPz = pz; lastSec[pz.id] = sec; currentRoute = pz.id + '/' + sec;
       try { localStorage.setItem('rubik-puzzle', pz.id); } catch (e) { /* bỏ qua */ }
     }
+    view.dataset.page=currentRoute.split('/').at(-1);
     updateNav();
     window.scrollTo({ top: 0, behavior: 'instant' });
     if (!pz) return currentRoute === 'timer' ? renderTimer() : currentRoute === 'print' ? window.PrintPage.render(view, routeQuery) : renderHome();
@@ -550,8 +574,50 @@
   window.RA = { SETS, SPECIAL, META, PUZZLES, GROUP_DESC, SPECIAL_DESC, SPECIAL_G, setKeyOf, pins, learned, esc, NICK };
 
   /* ---------- Trang chủ ---------- */
+  function glyph(name){
+    const paths={
+      home:'M3 10 12 3l9 7v11h-6v-7H9v7H3Z',
+      timer:'M9 2h6m-3 0v3m6 2 2-2M12 9v5l3 1M4 13a8 8 0 1 0 16 0 8 8 0 1 0-16 0',
+      print:'M6 8V3h12v5M6 17H3V8h18v9h-3M6 14h12v7H6ZM17 11h1',
+      learn:'M2 9 12 4l10 5-10 5ZM6 11v6q6 5 12 0v-6m4-2v7',
+      notation:'M12 6q-4-3-10-1v14q6-2 10 1 4-3 10-1V5q-6-2-10 1v14',
+      cfop:'M3 3h7v7H3ZM14 3h7v7h-7ZM3 14h7v7H3Zm11 0h7v7h-7Z',
+      roux:'M3 4h7v16H3Zm11 0h7v7h-7Zm0 11h7v5h-7Z',
+      smart:'M2 12h4l4-9 4 18 4-9h4',
+      practice:'M3 12a9 9 0 1 0 18 0 9 9 0 1 0-18 0M8 12a4 4 0 1 0 8 0 4 4 0 1 0-8 0M12 12l9-9m-4 0v4h4',
+      exam:'M9 4H5v17h14V4h-4M9 2h6v5H9Zm0 12 2 2 5-5',
+      arrow:'M4 12h16m-6-6 6 6-6 6',
+      cube:'M12 2 3 7v10l9 5 9-5V7ZM3 7l9 5 9-5m-9 5v10'
+    };
+    return `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${paths[name]||paths.cube}"/></svg>`;
+  }
+  function coverCube(){
+    const colors=['#ffdb59','#47e7c1','#488bff','#ff697c','#f4f7ff','#ff9148'];
+    function face(transform,pattern){
+      return `<g transform="${transform}"><rect width="120" height="120" fill="#15193b" rx="6"/>${[...pattern].map((n,i)=>`<g transform="translate(${i%3*40+2} ${Math.floor(i/3)*40+2})"><rect width="36" height="36" rx="6" fill="${colors[n]}"/><rect width="36" height="36" rx="6" fill="url(#shine)"/></g>`).join('')}</g>`;
+    }
+    return `<svg class="cover-art" viewBox="0 0 380 260" aria-hidden="true">
+      <defs><linearGradient id="shine" x2="0" y2="1"><stop stop-color="white" stop-opacity=".26"/><stop offset="1" stop-color="#141247" stop-opacity=".11"/></linearGradient></defs>
+      <g fill="none" stroke="#fff" opacity=".23" transform="rotate(-28 190 130)"><ellipse cx="190" cy="130" rx="190" ry="80"/><ellipse cx="190" cy="130" rx="213" ry="103"/></g>
+      <g transform="rotate(10 190 130)">
+      ${face('matrix(.82 .43 0 .95 91.6 78)','311114115')}
+      ${face('matrix(.82 -.43 0 .95 190 129.6)','224222032')}
+      ${face('matrix(.82 .43 -.82 .43 190 26.4)','000200040')}</g>
+      <path fill="#c5fff4" d="M65 43q1 14 14 15-13 1-14 15-1-14-14-15 13-1 14-15M304 160q1 19 19 20-18 1-19 20-1-19-19-20 18-1 19-20"/><circle cx="326" cy="51" r="5" fill="#ffde73"/></svg>`;
+  }
+  function dashboard(){
+    const big=curPz.id!=='3x3';
+    const groups=big?['centers','edges','pll']:['f2l','oll','pll'];
+    return `<section class="cover">${coverCube()}<div><div class="overline">RUBIK ACADEMY</div>
+      <h1>Luyện xoay ${curPz.name}</h1>
+      <div class="launch"><a href="${big?'#/'+curPz.id+'/intro':'#/3x3/practice'}">${big?'Học phương pháp':'Luyện tập'} ${glyph('arrow')}</a><a href="#/3x3/smart">${glyph('smart')} Smart Cube</a></div>
+    </div></section><div class="tracks">${groups.map((g,i)=>{
+      const key=setKeyOf(curPz,g),p=progress(key);
+      return `<a href="#/${curPz.id}/${g}" style="--tone:${['#64ebcc','#ffd270','#b7a0ff'][i]}"><span class="dial" style="--fill:${p.pct}%">${p.pct}<small>%</small></span><span><b>${curPz.sections.find(s=>s[0]===g)[1]}</b><small>${p.n} / ${p.total} đã học</small></span>${glyph('arrow')}</a>`;
+    }).join('')}</div>`;
+  }
   function renderHome() {
-    view.innerHTML = '<section class="home-timer" id="timerw"></section><section class="pins home-pins" id="pins"></section>';
+    view.innerHTML = dashboard() + '<section class="home-timer" id="timerw"></section><section class="pins home-pins" id="pins"></section>';
     timerW = window.Timer.mount($('#timerw'));
     drawPins();
   }
@@ -757,7 +823,7 @@
   function renderExam() {
     const best = loadBest();
     view.innerHTML = `
-      <h1>📝 Kiểm tra</h1>
+      <h1>Kiểm tra</h1>
       <p class="lead">Tự kiểm tra xem mình đã nắm chắc tới đâu. Câu hỏi được tạo ngẫu nhiên mỗi lần làm, chấm điểm ngay, cuối bài có phần xem lại các câu sai. Phím tắt: <kbd>1</kbd>–<kbd>4</kbd> chọn đáp án, <kbd>Enter</kbd> sang câu tiếp.</p>
       <div class="tests">${TESTS.map(t => `
         <button class="test" data-t="${t.id}">
@@ -1043,7 +1109,7 @@
     const mergeStream = () => stats.turns(interpreted?N.fixed(events):SC.history,mergeMoves);
 
     view.innerHTML = `
-      <div class="sec-h"><div><h1>📡 Smart Cube trực tiếp</h1><p class="lead" style="margin:0">Kết nối Smart Cube qua Bluetooth để theo dõi chuyển động 3D trực tiếp, ghi lại công thức bạn vừa xoay và luyện công thức từng bước.</p></div></div>
+      <div class="sec-h"><div><h1>Smart Cube</h1><p class="lead" style="margin:0">Theo dõi từng nước xoay, nhận diện công thức và luyện theo từng bước.</p></div></div>
       <div class="sc-conn"><button class="btn pri" id="scconn">Kết nối Smart Cube</button><div class="sc-err" role="alert" id="scerr"></div></div>
       <div class="detail sc-layout">
         <div class="stage">
@@ -1054,7 +1120,7 @@
             <button class="btn" id="scsolve" title="Đưa trạng thái hiện tại sang công cụ Giải khối CFOP">🛠️ Giải khối này</button>
           </div>
           <div class="sc-sim">
-            <small>Xoay nhanh (thử nghiệm không cần Smart Cube):</small>
+            <small>Mô phỏng nước xoay</small>
             <div class="sc-sim-btns">${[...'URFDLBMESrudflb'].flatMap(t=>[t,t+"'"]).map(m => `<button class="btn sm" data-mv="${m}">${m}</button>`).join('')}</div>
           </div>
         </div>
@@ -1063,15 +1129,15 @@
             <div class="sc-kpi"><small>Trạng thái</small><b id="scsol">—</b></div>
             <div class="sc-kpi"><small>Số nước</small><b id="scnum">0</b></div>
             <div class="sc-kpi"><small>TPS · 2 giây</small><b id="sctps">0.00 TPS</b></div>
-            <div class="sc-kpi"><small>Thời gian log</small><b id="sctm">0.00s</b></div>
+            <div class="sc-kpi"><small>Thời gian</small><b id="sctm">0.00s</b></div>
           </div>
           <div class="box sc-logbox">
             <div class="sc-loghead">
-              <b>📝 Ghi nhận chuyển động trực tiếp</b>
+              <b>Nhật ký xoay</b>
               <label class="sc-chk"><input type="checkbox" id="scmerge" checked> Gộp nước (R R → R2)</label>
               <label class="sc-chk"><input type="checkbox" id="scnotation" checked> Nhận dạng M, E, S và nước rộng</label>
-              <button class="btn sm" id="sccopy">📋 Chép</button>
-              <button class="btn sm" id="scclear">🧹 Xoá log</button>
+              <button class="btn sm" id="sccopy">Sao chép</button>
+              <button class="btn sm" id="scclear">Xóa</button>
             </div>
             <div class="sc-moves" id="scmoves"><span class="sc-empty">Hãy xoay Smart Cube (hoặc bấm nút xoay thử bên trái) — từng nước đi sẽ hiện ngay tại đây.</span></div>
             <div class="sc-loghead combo-head">
@@ -1085,7 +1151,7 @@
           </div>
           <div class="box sc-train">
             <div class="sc-loghead">
-              <b>🎯 Luyện công thức trực tiếp với Smart Cube</b>
+              <b>Luyện công thức</b>
               <select class="btn sm" id="trpre" aria-label="Chọn công thức luyện tập">${TRAIN_PRESETS.map(([n, a], i) => `<option value="${i}">${esc(n)}</option>`).join('')}</select>
             </div>
             <div class="toolbar" style="margin:8px 0 6px">
@@ -1312,7 +1378,7 @@
       const txt = mergeStream().map(x=>x.move).join(' ');
       if (!txt) return;
       if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(txt).catch(() => {});
-      const b = $('#sccopy'); b.textContent = '✓ Đã chép'; setTimeout(() => { if (b) b.textContent = '📋 Chép'; }, 1200);
+      const b = $('#sccopy'); b.textContent = '✓ Đã chép'; setTimeout(() => { if (b) b.textContent = 'Sao chép'; }, 1200);
     };
     $('#scclear').onclick = () => { clearCombos(); wide.clear(); events=[]; SC.history.length = 0; SC.status.moveCount = 0; resetTrainer(true); updateLog(); };
     view.querySelector('.sc-sim-btns').onclick = e => {

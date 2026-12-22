@@ -71,13 +71,13 @@
 
     el.innerHTML = `<div class="tm ${full ? 'tm-full' : ''}">
       <div class="tm-head">
-        <h2 class="tm-title">⏱ Bấm giờ</h2>
+        <h2 class="tm-title">Bấm giờ</h2>
         <div class="tm-pz">${Object.keys(PUZ).map(k => `<button data-pz="${k}">${k.replace('x', '×')}</button>`).join('')}</div>
         <label class="tm-opt"><input type="checkbox" id="tminsp"> Quan sát 15s</label>
         <div class="tm-hw">
-          ${root.Stackmat ? '<button class="btn sm tm-smbtn" id="tmsm" title="Dùng timer SpeedStacks (G5, G4, Pro…) cắm dây vào cổng micro / line-in">🔌 Speed Stack</button>' : ''}
-          ${root.BtTimer ? '<button class="btn sm tm-btbtn" id="tmbt" title="Kết nối Bluetooth Timer (GAN Smart Timer, GAN Halo, QiYi Smart Timer)">📶 BT Timer</button>' : ''}
-          ${root.SmartCube ? '<button class="btn sm tm-scbtn" id="tmsc" title="Kết nối Smart Cube Bluetooth (GAN, Giiker, GoCube, QiYi, MoYu) — ghi trực tiếp nước đi">🧊 Smart Cube</button>' : ''}
+          ${root.Stackmat ? '<button class="btn sm tm-smbtn" id="tmsm" title="Dùng timer SpeedStacks (G5, G4, Pro…) cắm dây vào cổng micro / line-in">Speed Stack</button>' : ''}
+          ${root.BtTimer ? '<button class="btn sm tm-btbtn" id="tmbt" title="Kết nối Bluetooth Timer (GAN Smart Timer, GAN Halo, QiYi Smart Timer)">BT Timer</button>' : ''}
+          ${root.SmartCube ? '<button class="btn sm tm-scbtn" id="tmsc" title="Kết nối Smart Cube Bluetooth (GAN, Giiker, GoCube, QiYi, MoYu) — ghi trực tiếp nước đi">Smart Cube</button>' : ''}
         </div>
       </div>
       <div class="tm-smbar" id="tmsmbar" hidden><span class="tm-smst" id="tmsmst"></span>
@@ -307,7 +307,7 @@
       $('#tmbthelp').onclick = () => alert('Kết nối Bluetooth Timer (GAN Smart Timer, GAN Halo, QiYi Smart Timer):\n\n' +
         '1. Bật Bluetooth trên máy tính / điện thoại và bật nguồn timer.\n' +
         '2. Đóng các app khác đang giữ kết nối với timer (vd CubeStation, QiYi Smart Player).\n' +
-        '3. Bấm nút "📶 BT Timer" và chọn tên timer trong danh sách.\n' +
+        '3. Bấm nút "BT Timer" và chọn tên timer trong danh sách.\n' +
         '4. Đặt 2 tay lên timer, chờ đèn xanh rồi nhấc tay để chạy — thời gian chính xác tới 1/1000 giây được ghi tự động.\n\n' +
         'Lưu ý: Trình duyệt web hỗ trợ Chrome / Edge (Windows, macOS, Android) hoặc Bluefy (iPhone). App desktop hỗ trợ trực tiếp.');
       btBar();
