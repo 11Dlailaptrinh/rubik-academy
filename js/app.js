@@ -503,7 +503,7 @@
   }
   function updateNav() {
     const side = $('.side'), sy = side ? side.scrollTop : 0;
-    $('#pzsw').innerHTML = PUZZLES.map(p => `<a href="#/${p.id}/${lastSec[p.id] || p.sections[0][0]}" class="${p === curPz && !['home', 'timer', 'print'].includes(currentRoute) ? 'on' : p === curPz ? 'cur' : ''}" title="${esc(p.desc)}">${p.name}</a>`).join('');
+    $('#pzsw').innerHTML = PUZZLES.map(p => `<a href="#/${p.id}/${lastSec[p.id] || p.sections[0][0]}" class="${p === curPz && !['home', 'timer', 'print', 'settings'].includes(currentRoute) ? 'on' : p === curPz ? 'cur' : ''}" title="${esc(p.desc)}">${p.name}</a>`).join('');
     const link = (href, on, ic, t, short, key) => {
       const hasP = !!key, pr = hasP && progress(key);
       return `<a href="${href}" class="${on ? 'on' : ''}"><span class="ic">${glyph(href.split('/').at(-1))}</span><span class="lb">${t}</span><span class="lbs">${short || t}</span>${hasP ? ` <small class="cnt" style="margin-left:auto;opacity:.7">${pr.n}/${pr.total}</small><span class="pg"><i style="width:${pr.pct}%"></i></span>` : ''}</a>`;
@@ -515,7 +515,7 @@
         if (sec === 'cfop') return link('#/3x3/cfop', currentRoute === '3x3/cfop' || cfop.some(k => currentRoute === '3x3/' + k), ic, t);
         const k = curPz.id === '3x3' && sec === 'learn' ? 'learn' : setKeyOf(curPz, sec);
         return link(`#/${curPz.id}/${sec}`, currentRoute === curPz.id + '/' + sec, ic, t, SHORT[sec], k === 'learn' || (SETS[k] && SETS[k].length) ? k : null);
-      }).join('');
+      }).join('') + link('#/settings',currentRoute==='settings','','Cài đặt','Cài đặt');
     if (side) side.scrollTop = sy;
     const tabs=$('#tabs');
     const primary=curPz.id==='3x3'?['home','timer','smart','practice']:['home','timer','intro','centers'];
@@ -557,7 +557,7 @@
       else if (PUZZLES[0].sections.some(x => x[0] === a)) { pz = PUZZLES[0]; sec = a; }
     }
     if (pz && !pz.sections.some(x => x[0] === sec)) sec = pz.sections[0][0];
-    if (!pz) { currentRoute = a === 'timer' || a === 'print' ? a : 'home'; }
+    if (!pz) { currentRoute = ['timer','print','settings'].includes(a) ? a : 'home'; }
     else {
       curPz = pz; lastSec[pz.id] = sec; currentRoute = pz.id + '/' + sec;
       try { localStorage.setItem('rubik-puzzle', pz.id); } catch (e) { /* bỏ qua */ }
@@ -565,6 +565,7 @@
     view.dataset.page=currentRoute.split('/').at(-1);
     updateNav();
     window.scrollTo({ top: 0, behavior: 'instant' });
+    if(currentRoute==='settings')return renderSettings();
     if (!pz) return currentRoute === 'timer' ? renderTimer() : currentRoute === 'print' ? window.PrintPage.render(view, routeQuery) : renderHome();
     if (pz.id === '3x3' && PAGES_3[sec]) return PAGES_3[sec]();
     renderSet(setKeyOf(pz, sec));
@@ -576,6 +577,7 @@
   /* ---------- Trang chủ ---------- */
   function glyph(name){
     const paths={
+      settings:'M3 6h5m4 0h9M3 12h10m4 0h4M3 18h3m4 0h11M8 4h4v4H8ZM13 10h4v4h-4ZM6 16h4v4H6Z',
       home:'M3 10 12 3l9 7v11h-6v-7H9v7H3Z',
       timer:'M9 2h6m-3 0v3m6 2 2-2M12 9v5l3 1M4 13a8 8 0 1 0 16 0 8 8 0 1 0-16 0',
       print:'M6 8V3h12v5M6 17H3V8h18v9h-3M6 14h12v7H6ZM17 11h1',
@@ -616,6 +618,53 @@
       return `<a href="#/${curPz.id}/${g}" style="--tone:${['#64ebcc','#ffd270','#b7a0ff'][i]}"><span class="dial" style="--fill:${p.pct}%">${p.pct}<small>%</small></span><span><b>${curPz.sections.find(s=>s[0]===g)[1]}</b><small>${p.n} / ${p.total} đã học</small></span>${glyph('arrow')}</a>`;
     }).join('')}</div>`;
   }
+  const defaults={theme:'navy',accent:'mint',size:'normal',motion:true,preview:true,tracks:true};
+  const palettes={navy:'Xanh đêm',plum:'Tím mận',black:'Đen OLED'};
+  const accents={mint:['Bạc hà','#64ebcc'],sky:['Xanh trời','#82c8ff'],lilac:['Tím','#c3a6ff'],peach:['Đào','#ffa78e'],gold:['Vàng','#ffda70']};
+  const sizes={normal:'Tiêu chuẩn',large:'Lớn'};
+  const prefs={...defaults},prefKey='rubik-appearance-v1';
+  try{
+    const saved=JSON.parse(localStorage.getItem(prefKey)||'{}');
+    for(const [k,options] of Object.entries({theme:palettes,accent:accents,size:sizes}))
+      if(typeof saved[k]==='string'&&Object.hasOwn(options,saved[k]))prefs[k]=saved[k];
+    for(const k of ['motion','preview','tracks'])if(typeof saved[k]==='boolean')prefs[k]=saved[k];
+  }catch{}
+  function applyAppearance(){
+    const root=document.documentElement;
+    for(const k of Object.keys(defaults))root.dataset[k]=prefs[k];
+    root.style.setProperty('--accent',accents[prefs.accent][1]);
+    document.querySelector('meta[name="theme-color"]').content=getComputedStyle(root).getPropertyValue('--bg').trim();
+  }
+  function renderSettings(){
+    const radio=(key,val,label,art='')=>`<label><input type="radio" name="${key}" value="${val}" ${prefs[key]===val?'checked':''}><span>${art}${label}</span></label>`;
+    const toggle=(key,label)=>`<label class="pref-switch">${label}<input type="checkbox" name="${key}" ${prefs[key]?'checked':''}></label>`;
+    view.innerHTML=`<section class="preferences"><h1>Cài đặt giao diện</h1>
+      <p class="lead" role="status" id="pref-status">Thay đổi được áp dụng ngay và lưu trên thiết bị này.</p>
+      <div class="box"><fieldset><legend>Chủ đề</legend><div class="choices themes">
+      ${Object.entries(palettes).map(([k,v])=>radio('theme',k,v,`<i class="mini ${k}"><i></i></i>`)).join('')}</div></fieldset>
+      <fieldset><legend>Màu nhấn</legend><div class="choices tones">
+      ${Object.entries(accents).map(([k,[label,color]])=>radio('accent',k,label,`<i style="background:${color}"></i>`)).join('')}</div></fieldset>
+      <fieldset><legend>Cỡ chữ nội dung</legend><div class="choices">
+      ${Object.entries(sizes).map(([k,v])=>radio('size',k,v)).join('')}</div></fieldset></div>
+      <h2>Hiển thị</h2><div class="box">
+      ${toggle('tracks','Tiến độ học trên trang chủ')}
+      ${toggle('preview','Hình khối xáo trộn cạnh đồng hồ')}
+      ${toggle('motion','Hiệu ứng chuyển động của giao diện')}</div>
+      <div class="pref-actions"><button class="btn" id="pref-reset">Khôi phục giao diện mặc định</button><a href="#/home" class="btn pri">Về trang chủ</a></div>
+    </section>`;
+    function save(){
+      applyAppearance();
+      try{localStorage.setItem(prefKey,JSON.stringify(prefs));$('#pref-status').textContent='Đã lưu trên thiết bị này.';}
+      catch{$('#pref-status').textContent='Không lưu được trên thiết bị này. Thay đổi chỉ áp dụng trong phiên hiện tại.';}
+    }
+    $('.preferences').onchange=({target:t})=>{
+      if(!Object.hasOwn(defaults,t.name))return;
+      prefs[t.name]=t.type==='checkbox'?t.checked:t.value;
+      save();
+    };
+    $('#pref-reset').onclick=()=>{Object.assign(prefs,defaults);renderSettings();save();};
+  }
+
   function renderHome() {
     view.innerHTML = dashboard() + '<section class="home-timer" id="timerw"></section><section class="pins home-pins" id="pins"></section>';
     timerW = window.Timer.mount($('#timerw'));
@@ -2017,5 +2066,6 @@
     renderTools(); next();
   }
 
+  applyAppearance();
   route();
 })();
