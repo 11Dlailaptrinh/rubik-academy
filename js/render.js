@@ -288,24 +288,31 @@
       this.index = 0; this.anim = null; this.playing = false; this.draw(); this.onChange();
     }
     // xoay trực tiếp từng nước (dùng cho Smart Cube: mượt 110ms và tự tăng tốc nếu xoay rất nhanh)
-    liveMove(moveStr) {
+    liveMove(moveStr, receivedState) {
       if (this._destroyed) return;
       let mv; try { mv = this.E.parseMove(moveStr); } catch (e) { return; }
-      const base = this._liveQ.length ? this._liveQ[this._liveQ.length - 1].to : (this.states && this.states[this.index]) || this.E.solved();
-      const next = this.E.applyMove(this.E.clone(base), mv);
-      this._liveQ.push({ from: base, mv, to: next });
+      // Khi đang chạy hoạt hình, index vẫn trỏ vào đầu nước đang xoay.
+      const base = this._liveQ.at(-1)?.to ?? this.states?.[this.anim?.live ? 1 : this.index] ?? this.E.solved();
+      const next = receivedState ? this.E.clone(receivedState) : this.E.applyMove(this.E.clone(base), mv);
+      this._liveQ.push({ from: base, mv, to: next, received:performance.now() });
+      // Mỗi mục giữ trạng thái đầy đủ nên có thể bỏ khung cũ mà không mất nước.
+      if (this._liveQ.length > 3) this._liveQ.shift();
       if (!this.anim) this._runLive();
     }
     _runLive() {
       if (this._destroyed || !this._liveQ.length) return;
-      while (this._liveQ.length > 4) { const skip = this._liveQ.shift(); this.states = [skip.to]; this.moves = []; this.index = 0; }
       const item = this._liveQ.shift();
       this.states = [item.from, item.to]; this.moves = [item.mv]; this.index = 0;
-      const dur = this._liveQ.length >= 2 ? 55 : this._liveQ.length === 1 ? 80 : 115;
+      const dur = this._liveQ.length >= 2 ? 25 : this._liveQ.length === 1 ? 45 : 95;
       this.anim = { i: 0, dir: 1, t: 0, t0: performance.now(), dur, live: true };
       const tick = now => {
         if (!this.anim || this._destroyed) { this._animRaf = 0; return; }
-        this.anim.t = Math.min(1, (now - this.anim.t0) / this.anim.dur);
+        // Sau một khung hình bị treo, không phát lại các nước đã quá cũ.
+        if (this._liveQ.length && now-this._liveQ.at(-1).received > 140) {
+          this.load(this._liveQ.at(-1).to,'');
+          return;
+        }
+        this.anim.t = Math.max(0, Math.min(1, (now - this.anim.t0) / this.anim.dur));
         if (this.anim.t >= 1) {
           this._animRaf = 0; this.index = 1; this.anim = null; this.draw();
           if (this._liveQ.length) this._runLive();

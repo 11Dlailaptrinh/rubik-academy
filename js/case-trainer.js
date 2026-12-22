@@ -85,8 +85,8 @@
         const steps=preparing?setup:main;
         label.textContent=(preparing?'Tạo từ khối đã giải':'Luyện')+' · '+(run.index+1)+'/'+steps.length+' · '+steps[run.index].name+' → Xoay '+run.next;
       }
-      info.textContent=run?.done?'Nhanh nhất '+best.toFixed(2)+' giây · '+errors+' lần sai lượt vừa rồi':
-        'Giữ vàng trên, xanh lá trước. Xoay theo chữ sau mũi tên. Lát giữa và nước rộng được đổi sang mặt ngoài, bỏ qua xoay cả khối. Chỉ kiểm tra nước đi.';
+      info.textContent=st.syncWarning || (run?.done?'Nhanh nhất '+best.toFixed(2)+' giây · '+errors+' lần sai lượt vừa rồi':
+        'Giữ vàng trên, xanh lá trước. Xoay theo chữ sau mũi tên. Lát giữa và nước rộng được đổi sang mặt ngoài, bỏ qua xoay cả khối. Chỉ kiểm tra nước đi.');
     }
     function start(isSetup){
       preparing=isSetup;

@@ -550,7 +550,7 @@
     return { type: 'other' };
   }
 
-  function createGanV2Parser(codec, onMove, onBattery) {
+  function createGanV2Parser(codec, onMove, onBattery, onLoss) {
     let prevCnt = -1;
     return function feed(dv) {
       const bits = bytesToBits(codec.decode(dvToBytes(dv)));
@@ -563,7 +563,7 @@
         const cnt = parseInt(bits.slice(4, 12), 2);
         if (prevCnt === -1) prevCnt = (cnt - 1) & 0xff;
         const diff = (cnt - prevCnt) & 0xff;
-        if (!diff) return;
+        if (!diff || diff >= 128) return;
         const n = Math.min(diff, 7), list = [];
         for (let i = 0; i < n; i++) {
           const m = parseInt(bits.slice(12 + i * 5, 17 + i * 5), 2);
@@ -571,15 +571,71 @@
           list.push('URFDLB'.charAt(m >> 1) + ((m & 1) ? "'" : ''));
         }
         prevCnt = cnt;
+        if (diff > 7) onLoss?.();
         for (let i = list.length - 1; i >= 0; i--) onMove(list[i]);
       }
     };
   }
 
   const GAN_V34_AXIS = [2, 32, 8, 1, 16, 4];
-  function createGanV3Parser(codec, onMove, onBattery, reqHistory) {
-    let prevCnt = -1;
-    return function feed(dv) {
+  // Số thứ tự GAN quay vòng sau 255. Chỉ phát nước liền kề tới UI và bộ luyện.
+  function ganStream(onMove, request, onLoss) {
+    let last = -1, timer = null, attempts = 0;
+    const pending = new Map();
+    const delta = n => (n-last)&255;
+    function cancel() { clearTimeout(timer); timer=null; attempts=0; }
+    function drain() {
+      while (pending.has((last+1)&255)) {
+        cancel();
+        last=(last+1)&255;
+        const move=pending.get(last);
+        pending.delete(last);
+        onMove(move);
+      }
+      if (!pending.size || timer!==null) return;
+      const nearest=Math.min(...Array.from(pending.keys(),delta));
+      if (!request || attempts>=2 || nearest>32) {
+        onLoss?.();
+        last=(last+nearest-1)&255;
+        drain();
+        return;
+      }
+      // GAN trả về từng cặp, bắt đầu từ số lẻ, theo thứ tự giảm dần.
+      const start=Math.min(255,((last+1)&255)+Math.min(18,nearest-2))|1;
+      const count=Math.min(start+1, (delta(start)+1)&~1, 20);
+      attempts++;
+      timer=setTimeout(()=>{timer=null;drain();},180);
+      request(start,count);
+    }
+    return {
+      init(n){ if(last<0)last=n; },
+      push(n,move){
+        if(last<0)last=(n-1)&255;
+        if(!delta(n)||delta(n)>=128||pending.has(n))return;
+        pending.set(n,move);
+        drain();
+      },
+      history(bits,offset,len){
+        if(!pending.size || len<2 || offset+len*8>bits.length)return;
+        const start=parseInt(bits.slice(offset,offset+8),2);
+        const limit=Math.max(...Array.from(pending.keys(),delta));
+        for(let i=0;i<(len-1)*2 && i<=start;i++){
+          const pos=offset+8+4*i, code=parseInt(bits.slice(pos,pos+4),2), n=start-i;
+          if(code>=12 || !delta(n) || delta(n)>=limit || pending.has(n))continue;
+          pending.set(n,'DUBFLR'[code>>1]+(code&1?"'":''));
+        }
+        drain();
+      },
+      clear(){
+        cancel();
+        if(pending.size)last=(last+Math.max(...Array.from(pending.keys(),delta)))&255;
+        pending.clear();
+      }
+    };
+  }
+  function createGanV3Parser(codec, onMove, onBattery, reqHistory, onLoss) {
+    const stream=ganStream(onMove,reqHistory,onLoss);
+    function feed(dv) {
       const bits = bytesToBits(codec.decode(dvToBytes(dv)));
       const magic = parseInt(bits.slice(0, 8), 2);
       const mode = parseInt(bits.slice(8, 16), 2);
@@ -587,48 +643,48 @@
       if (magic !== 0x55 || len <= 0) return;
       if (mode === 2) {
         const cnt = parseInt(bits.slice(32, 40) + bits.slice(24, 32), 2) & 0xff;
-        if (prevCnt === -1) prevCnt = cnt;
+        stream.init(cnt);
+      } else if (mode === 6) {
+        stream.history(bits,24,len);
       } else if (mode === 16) {
         if (onBattery) onBattery(parseInt(bits.slice(24, 32), 2));
       } else if (mode === 1) {
         const cnt = parseInt(bits.slice(64, 72) + bits.slice(56, 64), 2) & 0xff;
-        if (prevCnt === -1) prevCnt = (cnt - 1) & 0xff;
-        if (cnt === prevCnt) return;
         const pow = parseInt(bits.slice(72, 74), 2);
         const axis = GAN_V34_AXIS.indexOf(parseInt(bits.slice(74, 80), 2));
-        if (axis === -1) return;
-        const diff = (cnt - prevCnt) & 0xff;
-        if (diff > 1 && reqHistory) reqHistory(cnt, diff);
-        prevCnt = cnt;
-        onMove('URFDLB'.charAt(axis) + (pow === 1 ? "'" : ''));
+        if (axis === -1 || pow>2) return;
+        stream.push(cnt,'URFDLB'.charAt(axis) + (pow===2?'2':pow === 1 ? "'" : ''));
       }
-    };
+    }
+    feed.clear=stream.clear;
+    return feed;
   }
 
-  function createGanV4Parser(codec, onMove, onBattery) {
-    let prevCnt = -1;
-    return function feed(dv) {
+  function createGanV4Parser(codec, onMove, onBattery, reqHistory, onLoss) {
+    const stream=ganStream(onMove,reqHistory,onLoss);
+    function feed(dv) {
       const bits = bytesToBits(codec.decode(dvToBytes(dv)));
       const mode = parseInt(bits.slice(0, 8), 2);
       const len = parseInt(bits.slice(8, 16), 2);
       if (mode === 0xed) {
         const cnt = parseInt(bits.slice(24, 32) + bits.slice(16, 24), 2) & 0xff;
-        if (prevCnt === -1) prevCnt = cnt;
+        stream.init(cnt);
+      } else if (mode === 0xd1) {
+        stream.history(bits,16,len);
       } else if (mode === 0xef) {
         if (onBattery) onBattery(parseInt(bits.slice(8 + len * 8, 16 + len * 8), 2));
       } else if (mode === 0x01) {
         for (let off = 0; off + 72 <= bits.length && parseInt(bits.slice(off, off + 8), 2) === 0x01; off += 72) {
           const cnt = parseInt(bits.slice(off + 56, off + 64) + bits.slice(off + 48, off + 56), 2) & 0xff;
-          if (prevCnt === -1) prevCnt = (cnt - 1) & 0xff;
-          if (cnt === prevCnt) continue;
           const pow = parseInt(bits.slice(off + 64, off + 66), 2);
           const axis = GAN_V34_AXIS.indexOf(parseInt(bits.slice(off + 66, off + 72), 2));
           if (axis === -1 || pow > 2) break;
-          prevCnt = cnt;
-          onMove('URFDLB'.charAt(axis) + (pow === 2 ? '2' : pow === 1 ? "'" : ''));
+          stream.push(cnt,'URFDLB'.charAt(axis) + (pow === 2 ? '2' : pow === 1 ? "'" : ''));
         }
       }
-    };
+    }
+    feed.clear=stream.clear;
+    return feed;
   }
 
   const QIYI_AXIS = [4, 1, 3, 0, 2, 5];
@@ -747,7 +803,11 @@
   const scStatus = { on: false, connected: false, connecting: false, name: '', protocol: '', battery: null, error: '', orient: scOrient, moveCount: 0, solved: true };
   let scState = C ? C.solved() : [];
   let scHistory = [];
-  let scDev = null, scCleanup = null;
+  let scDev = null, scCleanup = null, ganFeed = null;
+  function reportLoss() {
+    scStatus.syncWarning='Thiếu nước xoay Bluetooth. Khi khối thật đã giải, vào Smart Cube → Đồng bộ đã giải.';
+    scEmit('status');
+  }
   const scEmit = (type, data) => scListeners.forEach(f => { try { f(type, data, scStatus); } catch (e) { console.error(e); } });
 
   function emitMove(move, rawMove) {
@@ -772,6 +832,8 @@
     }
   }
   function resetState(customState) {
+    ganFeed?.clear?.();
+    scStatus.syncWarning='';
     scState = customState && C ? C.clone(customState) : (C ? C.solved() : []);
     scHistory = [];
     scStatus.moveCount = 0;
@@ -786,6 +848,9 @@
   }
 
   async function scDisconnect(keepError) {
+    ganFeed?.clear?.();
+    ganFeed=null;
+    scStatus.syncWarning='';
     if (scCleanup) { try { await scCleanup(); } catch (e) { /* bỏ qua */ } scCleanup = null; }
     if (scDev) {
       scDev.removeEventListener('gattserverdisconnected', onScDisc);
@@ -927,13 +992,23 @@
         const wr = findUUID(chrs, isV2 ? SVC.GAN_V2_WR : isV3 ? SVC.GAN_V3_WR : SVC.GAN_V4_WR);
         if (!rd) throw new Error('Không tìm thấy kênh đọc của khối GAN');
         const sendReq = req => wr && wr.writeValue(new Uint8Array(codec.encode(req)).buffer).catch(() => {});
-        const feed = isV2 ? createGanV2Parser(codec, handleRawMove, setBattery)
-          : isV3 ? createGanV3Parser(codec, handleRawMove, setBattery)
-          : createGanV4Parser(codec, handleRawMove, setBattery);
+        const requestHistory = (start,count) => {
+          const req = new Array(isV3 ? 16 : 20).fill(0);
+          req[0]=isV3?0x68:0xd1;
+          req[1]=isV3?0x03:0x04;
+          req[2]=start;
+          req[4]=count;
+          sendReq(req);
+        };
+        const feed = isV2 ? createGanV2Parser(codec, handleRawMove, setBattery, reportLoss)
+          : isV3 ? createGanV3Parser(codec, handleRawMove, setBattery, requestHistory, reportLoss)
+          : createGanV4Parser(codec, handleRawMove, setBattery, requestHistory, reportLoss);
+        ganFeed=feed;
+        resetState();
         const onVal = e => feed(e.target.value);
-        await rd.startNotifications();
         rd.addEventListener('characteristicvaluechanged', onVal);
         scCleanup = () => { rd.removeEventListener('characteristicvaluechanged', onVal); return rd.stopNotifications().catch(() => {}); };
+        await rd.startNotifications();
         if (isV2) {
           const mk = op => { const a = new Array(20).fill(0); a[0] = op; return a; };
           await sendReq(mk(4)); await sendReq(mk(9));
@@ -1010,7 +1085,7 @@
 
       scStatus.on = true; scStatus.connected = true; scStatus.connecting = false;
       scStatus.name = name; scStatus.protocol = proto;
-      resetState();
+      if (!ganFeed) resetState();
       scEmit('status');
     } catch (err) {
       const msg = err && err.name === 'NotFoundError' ? '' : (err && err.message) || String(err);

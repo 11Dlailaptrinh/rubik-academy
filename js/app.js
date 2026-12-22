@@ -1022,7 +1022,7 @@
       const bat = st.battery != null ? ` · 🔋${st.battery}%` : '';
       const [cls, txt] = st.error ? ['bad', 'Lỗi kết nối'] : st.connecting ? ['wait', 'Đang quét & ghép nối Bluetooth…'] : st.connected ? ['ok', `Đã kết nối ${st.name} (${st.protocol})${bat}`] : ['', 'Chưa kết nối (hỗ trợ GAN, Giiker, GoCube, QiYi, MoYu AI)'];
       stEl.className = 'tm-smst ' + cls; stEl.textContent = txt;
-      errEl.textContent = st.error || '';
+      errEl.textContent = st.error || st.syncWarning || '';
       view.querySelectorAll('[data-or]').forEach(b => b.classList.toggle('on', b.dataset.or === st.orient));
       P.colorFn = colorFnOf(); P.draw();
     }
@@ -1105,18 +1105,20 @@
       if (type === 'move') {
         if (!firstTs) firstTs = data.ts;
         lastTs = data.ts;
-        P.liveMove(data.move);
-        updateLog();
+        P.liveMove(data.move, data.state);
+        if (!logFrame) logFrame = requestAnimationFrame(() => { logFrame = 0; updateLog(); });
         feedTrainer(data.move);
       } else if (type === 'reset') {
         firstTs = 0; lastTs = 0;
         P.load(C.clone(SC.state), '');
+        updateStatus();
         updateLog();
       } else {
         updateStatus();
       }
     });
-    stopHero = () => off();
+    let logFrame = 0;
+    stopHero = () => { off(); cancelAnimationFrame(logFrame); };
 
     $('#gani4').onclick = () => SC.connect({ganOnly:true});
     $('#scconn').onclick = () => { if (SC.status.connected) SC.disconnect(); else SC.connect(); };
@@ -1541,7 +1543,7 @@
       $('#svlive').style.display = status.connected ? '' : 'none';
       $('#svseed').style.display = status.connected && !live ? '' : 'none';
       $('#svlive').textContent = live ? 'Tạm dừng' : 'Nhận nước xoay trực tiếp';
-      $('#svstatus').textContent = status.error || (status.connecting ? 'Đang kết nối…' : status.connected
+      $('#svstatus').textContent = status.error || status.syncWarning || (status.connecting ? 'Đang kết nối…' : status.connected
         ? status.name + ' · ' + (live ? 'Trực tiếp' : 'Đã tạm dừng') + ' · ' + status.moveCount + ' nước'
         : 'Chưa kết nối');
     }

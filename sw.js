@@ -1,5 +1,5 @@
 /* Sinh tự động bởi tools/build-web.js */
-const CACHE = 'rubik-academy-5758c58abf';
+const CACHE = 'rubik-academy-df9194cbf5';
 const FILES = [
  "index.html",
  "update.html",
@@ -31,13 +31,13 @@ const FILES = [
 const assets = new Map(FILES.map(f => [new URL(f,self.registration.scope).href,f]));
 assets.set(self.registration.scope, 'index.html');
 self.addEventListener('install', e => {
-  e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES.map(f => new Request(f+'?v=5758c58abf', { cache: 'reload' })))).then(() => self.skipWaiting()));
+  e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES.map(f => new Request(f+'?v=df9194cbf5', { cache: 'reload' })))).then(() => self.skipWaiting()));
 });
 self.addEventListener('activate', e => {
   e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k.startsWith('rubik-academy-') && k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim()));
 });
 self.addEventListener('message', e => {
-  if (e.data?.type === 'ra-version') e.source?.postMessage({type:'ra-version',version:'5758c58abf'});
+  if (e.data?.type === 'ra-version') e.source?.postMessage({type:'ra-version',version:'df9194cbf5'});
 });
 self.addEventListener('fetch', e => {
   if (e.request.method !== 'GET') return;
@@ -46,6 +46,6 @@ self.addEventListener('fetch', e => {
   url.hash = '';
   const file = assets.get(url.href);
   if (!file) return;
-  const key = file+'?v=5758c58abf';
+  const key = file+'?v=df9194cbf5';
   e.respondWith(caches.open(CACHE).then(async c => (await c.match(key)) || fetch(key)));
 });

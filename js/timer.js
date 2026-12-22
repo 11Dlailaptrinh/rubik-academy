@@ -315,7 +315,7 @@
       if (show) {
         const bat = st.battery != null ? ` · 🔋${st.battery}%` : '';
         const [cls, txt] = st.error ? ['bad', st.error] : st.connecting ? ['wait', 'Đang kết nối Smart Cube…'] : ['ok', `Smart Cube: ${st.name} (${st.protocol})${bat}`];
-        el2.className = 'tm-smst ' + cls; el2.textContent = txt;
+        el2.className = 'tm-smst ' + (st.syncWarning ? 'bad' : cls); el2.textContent = st.syncWarning || txt;
         $('#tmscdc').hidden = !st.connected;
         $('#tmscauto').checked = db.scAuto;
         $('#tmscarm').hidden = !(st.connected && db.pz === '3x3' && !smOn() && !btOn());
@@ -352,7 +352,7 @@
     if (SC) {
       scOff = SC.on((type, data) => {
         if (type === 'move') onScMove(data);
-        else if (type === 'reset') { drawPreview(); updateScLive(); }
+        else if (type === 'reset') scBar();
         else scBar();
       });
       $('#tmsc').onclick = e => {
