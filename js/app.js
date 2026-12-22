@@ -916,6 +916,53 @@
     host.insertBefore(panel,sim);
     const toggle=panel.querySelector('input'), btn=panel.querySelector('button'), msg=panel.querySelector('small');
     let last=0, since=performance.now(), mode=orient(), connected=sc.status.connected;
+    const guide=el('<div><div class="ctrls"><button class="btn sm">Hiệu chỉnh hướng</button><button class="btn sm">Dùng mặc định</button></div><p role="status"></p><button class="btn sm pri">Ghi nhận tư thế</button></div>');
+    panel.append(guide);
+    const [begin,restore,capture]=guide.querySelectorAll('button'), note=guide.querySelector('p');
+    const key=()=>JSON.stringify(['gyro-v1',sc.status.name,sc.status.protocol,mode]);
+    let sample=null,home=null,axes=[],step=-1;
+    function readAxes(){
+      P.gyroAxes=null;
+      try{
+        const a=JSON.parse(localStorage.getItem(key()));
+        if(Array.isArray(a)&&a.every(Number.isInteger)&&a.map(Math.abs).sort().join()==='1,2,3')P.gyroAxes=a;
+      }catch{}
+    }
+    function promptPose(error=''){
+      const top=mode==='wca'?'trắng':'vàng';
+      const instructions=[
+        'Giữ xanh lá hướng về bạn, '+top+' ở trên. Xoay cả khối, không xoay từng tầng.',
+        'Xoay cả khối 90° để mặt xanh lá hướng sang phải, giữ nguyên mặt trên.',
+        'Về tư thế đầu rồi ngửa mặt xanh lá lên trên 90°.',
+        'Về tư thế đầu rồi giữ xanh lá hướng về bạn, nghiêng 90° để mặt '+top+' hướng sang phải.'
+      ];
+      begin.textContent=step<0?'Hiệu chỉnh hướng':'Hủy';
+      capture.hidden=step<0;
+      capture.style.display=step<0?'none':'';
+      note.textContent=step<0?error:error+' '+(step+1)+'/4 · '+instructions[step];
+      note.hidden=!note.textContent;
+    }
+    begin.onclick=()=>{step=step<0?0:-1;axes=[];promptPose();};
+    restore.onclick=()=>{
+      try{localStorage.removeItem(key());}catch{}
+      P.gyroAxes=null;reset();
+    };
+    capture.onclick=()=>{
+      if(!sample||performance.now()-last>2000)return promptPose('Chưa có tín hiệu mới. Thử nghiêng nhẹ rồi giữ yên.');
+      if(step===0)home=sample.slice();
+      else{
+        const axis=R.gyroAxis(home,sample);
+        if(!axis||axes.some(n=>Math.abs(n)===Math.abs(axis)))return promptPose('Chưa đúng góc. Thử lại từ tư thế đầu.');
+        axes.push(axis);
+      }
+      if(++step<4)return promptPose();
+      P.gyroAxes=[-axes[1],axes[0],-axes[2]];
+      let saved=true;
+      try{localStorage.setItem(key(),JSON.stringify(P.gyroAxes));}catch{saved=false;}
+      P.clearGyro();P.setView(0,0);P.followGyro(home,mode);P.followGyro(sample,mode);
+      step=-1;promptPose((saved?'Đã lưu. ':'Đã áp dụng cho phiên này. ')+'Đưa khối về tư thế đầu để kiểm tra.');
+    };
+    readAxes();promptPose();
     function status(){
       panel.hidden=!connected;
       const now=performance.now();
@@ -923,9 +970,11 @@
         now-since<3500?'Đang chờ cảm biến · Thử nghiêng khối':'Chưa nhận tín hiệu con quay. Bạn vẫn có thể kéo để xoay hình.';
       if(text!==msg.textContent)msg.textContent=text;
       btn.disabled=!toggle.checked;
+      guide.hidden=!toggle.checked;
     }
     function reset(){
       since=performance.now();last=0;
+      sample=null;step=-1;promptPose();
       P.clearGyro();P.resetView();status();
     }
     toggle.onchange=btn.onclick=reset;
@@ -933,12 +982,14 @@
       if(!connected||!toggle.checked)return;
       const stale=performance.now()-last>2000;
       last=performance.now();
+      sample=q;
+      if(!P.gyroBase)P.setView(0,0);
       P.followGyro(q,mode);
       if(stale)status();
     });
     const offStatus=sc.on(type=>{
       if(type!=='status'||(connected===sc.status.connected&&mode===orient()))return;
-      connected=sc.status.connected;mode=orient();reset();
+      connected=sc.status.connected;mode=orient();readAxes();reset();
     });
     status();
     const timer=setInterval(status,750);

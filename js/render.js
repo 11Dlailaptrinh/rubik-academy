@@ -33,6 +33,17 @@
       2*(x*y+z*w),1-2*(x*x+z*z),2*(y*z-x*w),
       2*(x*z-y*w),2*(y*z+x*w),1-2*(x*x+y*y)];
   }
+  function relativePose([a,b,c,d],[w,x,y,z]){
+    return [a*w+b*x+c*y+d*z,a*x-b*w-c*z+d*y,
+      a*y+b*z-c*w-d*x,a*z-b*y+c*x-d*w];
+  }
+  function gyroAxis(home,pose){
+    const [w,...v]=relativePose(home,pose);
+    const size=Math.hypot(...v);
+    if(Math.abs(w)<.42 || Math.abs(w)>.89)return 0;
+    const i=v.findIndex(n=>Math.abs(n)>.9*size);
+    return i<0?0:(i+1)*Math.sign(w*v[i]);
+  }
   const matMul = (A, B) => {
     const r = new Array(9);
     for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) r[i * 3 + j] = A[i * 3] * B[j] + A[i * 3 + 1] * B[3 + j] + A[i * 3 + 2] * B[6 + j];
@@ -351,14 +362,14 @@
       this.gyroFrame=0;
       this.gyroBase=this.gyroMat=this.gyroCurrent=null;
     }
-    followGyro([w,x,y,z],orient){
+    followGyro(sample,orient){
       if(this._destroyed)return;
       // GAN: đỏ, xanh dương, trắng. WCA: đỏ, trắng, xanh lá.
-      const q=orient==='wca'?[w,x,z,-y]:[w,-x,-z,-y];
-      if(!this.gyroBase){
-        this.gyroBase=gyroMatrix([q[0],-q[1],-q[2],-q[3]]);
-        this.gyroCurrent=q;
-      }
+      if(!this.gyroBase)this.gyroBase=sample.slice();
+      const relative=relativePose(this.gyroBase,sample);
+      const axes=this.gyroAxes || (orient==='wca'?[1,3,-2]:[-1,-3,-2]);
+      const q=[relative[0],...axes.map(n=>Math.sign(n)*relative[Math.abs(n)])];
+      if(!this.gyroCurrent)this.gyroCurrent=q;
       this.gyroTarget=q;
       if(this.gyroFrame)return;
       const tick=()=>{
@@ -370,7 +381,7 @@
         const mix=close?b:a.map((v,i)=>.55*v+Math.sign(dot||1)*.45*b[i]);
         const norm=Math.hypot(...mix);
         this.gyroCurrent=mix.map(v=>v/norm);
-        this.gyroMat=matMul(this.gyroBase,gyroMatrix(this.gyroCurrent));
+        this.gyroMat=gyroMatrix(this.gyroCurrent);
         this.draw();
         if(!close)this.gyroFrame=requestAnimationFrame(tick);
       };
@@ -466,4 +477,5 @@
   }
 
   root.Render = { MUTED, cubeSVG, printColor, drawCube, renderF2LThumb, renderCubeThumb, topViewSVG, Player, grayLL, f2lColor, f2lColorFor, wvColor, SLOT_YAW, setupCanvas };
+  root.Render.gyroAxis=gyroAxis;
 })(window);
