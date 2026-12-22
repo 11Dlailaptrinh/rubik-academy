@@ -1189,11 +1189,11 @@
       if(!logFrame)logFrame=requestAnimationFrame(()=>{logFrame=0;updateLog();});
       if(!interpreted||rec.manual){if(interpreted||!N.rotation(rec.move))feedTrainer(rec.raw||rec.move,rec);return;}
       pending.push(rec);
-      if(!trainTimer)trainTimer=setTimeout(flush,190);
+      if(!trainTimer)trainTimer=setTimeout(flush,N.sliceWindow+1);
     }
     function flush(){
       trainTimer=0;
-      const cutoff=performance.now()-180;
+      const cutoff=performance.now()-N.sliceWindow;
       // Giữ gói gốc khi chưa đủ thời gian nhận nửa sau của M2.
       const decoded=N.infer(pending);
       let through=-Infinity;

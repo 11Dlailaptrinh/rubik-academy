@@ -52,9 +52,9 @@
         if(Number.isFinite(ts)&&step&&/^[MES]2$/.test(step.name)&&!fixes.length&&!t.endsWith('2')&&step.turns.some(m=>m[0]===t[0])){
           sliceBurst.push({t,ts});
           if(sliceBurst.length>4)sliceBurst.shift();
-          if(sliceBurst.length===4&&ts-sliceBurst[0].ts<=140){
+          if(sliceBurst.length===4&&ts-sliceBurst[0].ts<=320){
             const [a,b]=step.turns.map(m=>sliceBurst.filter(r=>r.t[0]===m[0]));
-            if(a.length===2&&b.length===2&&a.every((r,i)=>r.t.slice(1)!==b[i].t.slice(1)&&Math.abs(r.ts-b[i].ts)<=70)){
+            if(a.length===2&&b.length===2&&a.every((r,i)=>r.t.slice(1)!==b[i].t.slice(1)&&Math.abs(r.ts-b[i].ts)<=100)){
               index++;advance();return;
             }
           }

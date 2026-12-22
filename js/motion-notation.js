@@ -44,25 +44,36 @@
   // M = x' L' R, E = y' D' U, S = z F' B. Một mặt bù tạo nước rộng.
   // Khi hai nửa đến sát nhau, GAN có thể gửi hai cặp R/L nhưng chỉ một
   // mốc con quay. Xét cả cụm trước khi tách từng nước 90°.
+  const sliceWindow=320;
   function doubleSlice(records,start){
     const span=records[start].ts;
     const faces=[],gyro=[];
     for(let i=start;i<Math.min(start+6,records.length);i++){
       const r=records[i];
-      if(r.manual||r.ts-span>180)return;
+      if(r.manual||r.ts-span>sliceWindow)return;
       if(rotation(r.move))gyro.push(r.move);
-      else faces.push(r);
+      else {
+        faces.push(r);
+        if(r.move.endsWith('2'))faces.push(r);
+      }
       if(faces.length>4||gyro.length>2)return;
-      if(faces.length!==4||!gyro.length)continue;
-      const axis=axes.indexOf(gyro[0][0]),pair=['RL','UD','FB'][axis];
+      if(faces.length!==4)continue;
+      const pairs=['RL','UD','FB'];
+      const axis=pairs.findIndex(p=>p.includes(faces[0].move[0]));
+      if(axis<0||gyro.some(m=>m[0]!==axes[axis]))return;
       if(gyro.length===2&&(gyro[0]!==gyro[1]||gyro[0].endsWith('2')))return;
-      const a=faces.filter(f=>f.move[0]===pair[0]),b=faces.filter(f=>f.move[0]===pair[1]);
-      if(a.length!==2||b.length!==2||faces.some(f=>f.move.endsWith('2')))return;
-      if(a.some((f,j)=>f.move.slice(1)===b[j].move.slice(1)||Math.abs(f.ts-b[j].ts)>70))return;
-      if(gyro.length===1&&!gyro[0].endsWith('2')){
-        const next=records[i+1];
-        if(next&&!next.manual&&next.move[0]===gyro[0][0]&&next.ts-span<=180)continue;
-        if(r.ts-span>140)return;
+      const next=records[i+1];
+      if(gyro.length<2&&!gyro[0]?.endsWith('2')&&next&&!next.manual&&next.move[0]===axes[axis]&&next.ts-span<=sliceWindow)continue;
+      const [a,b]=[...pairs[axis]].map(face=>faces.filter(f=>f.move[0]===face));
+      if(a.length!==2||b.length!==2)return;
+      // Without gyro require two close, consistent pairs on opposite faces.
+      if(!gyro.length&&(r.ts-span>240||a[0].move!==a[1].move||b[0].move!==b[1].move))return;
+      for(let j=0;j<2;j++){
+        const x=a[j],y=b[j];
+        const dt=Number.isFinite(x.cubeMs)&&Number.isFinite(y.cubeMs)
+          ?Math.abs((x.cubeMs-y.cubeMs)|0):Math.abs(x.ts-y.ts);
+        if(dt>(gyro.length?100:45))return;
+        if(!x.move.endsWith('2')&&!y.move.endsWith('2')&&x.move.slice(1)===y.move.slice(1))return;
       }
       return {end:i,move:'MES'[axis]+'2',ts:r.ts};
     }
@@ -105,6 +116,6 @@
     });
     return records.flatMap((r,i)=>used.has(i)?[]:[replace.get(i)||r]);
   }
-  const api={create,infer,rotation,matrix,multiply};
+  const api={sliceWindow,create,infer,rotation,matrix,multiply};
   if(typeof module!=='undefined')module.exports=api;else root.MotionNotation=api;
 })(typeof window==='undefined'?globalThis:window);
