@@ -930,13 +930,13 @@
     scStatus.connecting = true; scStatus.error = '';
     scEmit('status');
     try {
-      const prefixes = ['GAN', 'MG', 'AiCube', 'Gi', 'Mi Smart Magic Cube', 'Hi-', 'GoCube', 'Rubiks', 'QY-QYSC', 'XMD-TornadoV4-i', 'WCU_MY3', 'MHC'];
+      const ganNames = ['GAN','Gan','gan','i4','I4'];
+      const prefixes = [...ganNames, 'MG', 'AiCube', 'Gi', 'Mi Smart Magic Cube', 'Hi-', 'GoCube', 'Rubiks', 'QY-QYSC', 'XMD-TornadoV4-i', 'WCU_MY3', 'MHC'];
       const opservs = [SVC.GIIKER_DATA, SVC.GIIKER_RW, SVC.GOCUBE, SVC.GAN_META, SVC.GAN_V1, SVC.GAN_V2, SVC.GAN_V3, SVC.GAN_V4, SVC.MOYU32, SVC.MOYU_OLD];
       const allCics = [...new Set([...GAN_CICS, ...QIYI_CIC, ...MOYU_CICS])];
       const dev = await requestBleDevice({
-        filters: ganOnly ? ['GAN','Gan','gan','i4','I4'].map(namePrefix => ({namePrefix}))
-          .concat([SVC.GAN_V2,SVC.GAN_V3,SVC.GAN_V4].map(service => ({services:[service]})))
-          : prefixes.map(namePrefix => ({ namePrefix })),
+        filters: (ganOnly ? ganNames : prefixes).map(namePrefix => ({namePrefix}))
+          .concat([SVC.GAN_V2,SVC.GAN_V3,SVC.GAN_V4].map(service => ({services:[service]}))),
         optionalServices: opservs,
         optionalManufacturerData: allCics
       }, ganOnly ? '🧊 Chọn GAN i4' : '🧊 Chọn Smart Cube Bluetooth');
@@ -946,7 +946,7 @@
 
       // cố gắng tự đọc MAC từ gói quảng bá (nếu là GAN / QiYi / MoYu32)
       let detectedMac = null;
-      const isGanName = ganOnly || /^(GAN|MG|AiCube)/i.test(name);
+      const isGanName = ganOnly || /^(GAN|i4|MG|AiCube)/i.test(name);
       const isQiyiName = /^(QY-QYSC|XMD-TornadoV4-i)/i.test(name);
       const isMoyu32Name = /^WCU_MY3/i.test(name);
       if (isGanName || isQiyiName || isMoyu32Name) {

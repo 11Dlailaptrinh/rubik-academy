@@ -1044,19 +1044,7 @@
 
     view.innerHTML = `
       <div class="sec-h"><div><h1>📡 Smart Cube trực tiếp</h1><p class="lead" style="margin:0">Kết nối Smart Cube qua Bluetooth để theo dõi chuyển động 3D trực tiếp, ghi lại công thức bạn vừa xoay và luyện công thức từng bước.</p></div></div>
-      <div class="box sc-conn">
-        <div class="sc-conn-row">
-          <button class="btn pri" id="scconn">📡 Kết nối Smart Cube</button>
-          <button class="btn" id="gani4">Kết nối GAN i4</button>
-          <span class="tm-smst" id="scst">Chưa kết nối</span>
-          <div class="sc-orient" role="group" aria-label="Hướng cầm khối">
-            <button class="chip" data-or="cfop" title="Vàng trên, xanh lá trước — khớp sơ đồ F2L/OLL/PLL">🟨 Vàng trên (CFOP)</button>
-            <button class="chip" data-or="wca" title="Trắng trên, xanh lá trước — chuẩn xáo WCA">⬜ Trắng trên (WCA)</button>
-          </div>
-          <button class="btn sm" id="schelp">Hỗ trợ những khối nào?</button>
-        </div>
-        <div class="sc-err" id="scerr"></div>
-      </div>
+      <div class="sc-conn"><button class="btn pri" id="scconn">Kết nối Smart Cube</button><div class="sc-err" role="alert" id="scerr"></div></div>
       <div class="detail sc-layout">
         <div class="stage">
           <canvas id="sccv"></canvas>
@@ -1111,16 +1099,11 @@
 
     function updateStatus() {
       const st = SC.status;
-      const btn = $('#scconn'), stEl = $('#scst'), errEl = $('#scerr');
-      btn.textContent = st.connected ? '🔌 Ngắt kết nối' : st.connecting ? '⏳ Đang kết nối…' : '📡 Kết nối Smart Cube';
-      btn.className = 'btn ' + (st.connected ? '' : 'pri');
+      const btn = $('#scconn');
+      btn.textContent = st.connected ? 'Ngắt kết nối' : st.connecting ? 'Đang kết nối…' : 'Kết nối Smart Cube';
+      btn.classList.toggle('pri', !st.connected);
       btn.disabled = st.connecting;
-      $('#gani4').hidden = st.connected || st.connecting;
-      const bat = st.battery != null ? ` · 🔋${st.battery}%` : '';
-      const [cls, txt] = st.error ? ['bad', 'Lỗi kết nối'] : st.connecting ? ['wait', 'Đang quét & ghép nối Bluetooth…'] : st.connected ? ['ok', `Đã kết nối ${st.name} (${st.protocol})${bat}`] : ['', 'Chưa kết nối (hỗ trợ GAN, Giiker, GoCube, QiYi, MoYu AI)'];
-      stEl.className = 'tm-smst ' + cls; stEl.textContent = txt;
-      errEl.textContent = st.error || st.syncWarning || '';
-      view.querySelectorAll('[data-or]').forEach(b => b.classList.toggle('on', b.dataset.or === st.orient));
+      $('#scerr').textContent = st.error || st.syncWarning || '';
       P.colorFn = colorFnOf(); P.draw();
     }
 
@@ -1262,22 +1245,7 @@
     const speedTick=setInterval(updateSpeed,100);
     stopHero = () => { gyro.destroy(); off(); cancelAnimationFrame(logFrame); clearInterval(speedTick); clearTimeout(trainTimer); };
 
-    $('#gani4').onclick = () => SC.connect({ganOnly:true});
     $('#scconn').onclick = () => { if (SC.status.connected) SC.disconnect(); else SC.connect(); };
-    view.querySelectorAll('[data-or]').forEach(b => b.onclick = () => { SC.setOrient(b.dataset.or); });
-    $('#schelp').onclick = () => alert(
-      'Các dòng Smart Cube Bluetooth được hỗ trợ:\n\n' +
-      '• GAN: GAN 356 i / i2 / i3 / i4 / iCarry / iCarry 2, GAN 12 ui / MagLev, GAN 14 ui, Monster Go 3Ai, AiCube\n' +
-      '• Giiker / Xiaomi: Giiker i3 / i3S / Supercube, Xiaomi Mi Smart Magic Cube, HeyKube\n' +
-      '• GoCube / Rubik\'s Connected\n' +
-      '• QiYi / X-Man: QiYi Smart Cube (QY-QYSC), X-Man Tornado V4 AI\n' +
-      '• MoYu: MoYu WeiLong V10 AI / WRM AI (WCU_MY32), MoYu AI đời cũ (MHC)\n\n' +
-      'Lưu ý:\n' +
-      '1. Đóng hẳn app hãng (CubeStation, GoCube, WCU Cube…) trước khi kết nối.\n' +
-      '2. Xoay nhẹ một mặt để đánh thức Smart Cube rồi bấm "Kết nối Smart Cube".\n' +
-      '3. Nếu khối đang đã giải mà hình 3D lệch, bấm "↺ Đồng bộ đã giải".\n' +
-      '4. Chọn đúng hướng cầm (Vàng trên hay Trắng trên) để mặt xoay trên màn hình khớp tay bạn.'
-    );
     $('#scsync').onclick = () => SC.resetState();
     $('#scview').onclick = gyro.reset;
     $('#scsolve').onclick = () => {

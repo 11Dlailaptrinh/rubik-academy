@@ -728,7 +728,6 @@ body.timing .tm-hint{display:none}
 /* trang Smart Cube trực tiếp */
 .sc-conn{margin:14px 0 18px}
 .sc-conn-row{display:flex;gap:10px 12px;align-items:center;flex-wrap:wrap}
-.sc-orient{display:flex;gap:6px;flex-wrap:wrap;margin-left:auto}
 .sc-err{color:var(--bad);font-size:13px;margin-top:6px}
 .sc-err:empty{display:none}
 .sc-layout{margin-top:4px}
@@ -752,7 +751,6 @@ body.timing .tm-hint{display:none}
 .sc-trstat b{color:var(--text)}
 .sc-trstat code{color:var(--accent);font-weight:700}
 @media(max-width:700px){
-  .sc-orient{margin-left:0}
   .sc-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}
 }
 .method-row,.gan-mac{background:var(--panel,#191f2c);color:var(--text);border:1px solid #343d50;border-radius:14px;padding:16px}
@@ -764,7 +762,6 @@ body.timing .tm-hint{display:none}
 .gan-mac{max-width:min(410px,90vw);overflow-wrap:anywhere}
 .gan-mac input{display:block;width:100%;margin-top:10px;padding:10px}
 .gan-mac::backdrop{background:#0009}
-#gani4[hidden]{display:none}
 .rx-guide{line-height:1.65;margin:12px 0;overflow-wrap:anywhere}
 .rx-guide summary{font-weight:650;cursor:pointer;padding:9px 0}
 .rx-guide details+details{border-top:1px solid var(--line)}
