@@ -785,3 +785,10 @@ body.timing .tm-hint{display:none}
 .case-status{margin:9px 0;color:#77e7bd;font-weight:650;overflow-wrap:anywhere}
 .case-error .case-status{color:#ff9292}
 #algbox .mv.case-next{outline:2px solid var(--accent);outline-offset:2px}
+.combo-head{margin:16px 0 6px}
+.combo-head label,.combo-row small{font-size:12px;color:var(--muted)}
+#combo-list{max-height:230px;overflow:auto;margin:6px 0}
+.combo-row{display:flex;align-items:center;gap:10px;padding:10px 4px;border-top:1px solid var(--line)}
+.combo-row div{min-width:0;flex:1}
+.combo-row b{color:var(--accent)}
+.combo-row code{display:block;margin-top:5px;line-height:1.55;overflow-wrap:anywhere;color:var(--text)}

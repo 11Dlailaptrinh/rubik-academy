@@ -1019,6 +1019,7 @@
     const timer=setInterval(status,750);
     return {reset:()=>reset(true),destroy(){off();offStatus();clearInterval(timer);}};
   }
+  let identifyCombo;
   function renderSmart() {
     const SC = window.SmartCube;
     const TRAIN_PRESETS = [
@@ -1074,6 +1075,13 @@
               <button class="btn sm" id="scclear">🧹 Xoá log</button>
             </div>
             <div class="sc-moves" id="scmoves"><span class="sc-empty">Hãy xoay Smart Cube (hoặc bấm nút xoay thử bên trái) — từng nước đi sẽ hiện ngay tại đây.</span></div>
+            <div class="sc-loghead combo-head">
+              <b>Nhận dạng công thức</b>
+              <label>Chốt sau <select class="btn sm" id="combo-delay"><option value="800">0,8 giây</option><option value="1500" selected>1,5 giây</option><option value="3000">3 giây</option><option value="5000">5 giây</option></select></label>
+              <button class="btn sm" id="combo-end" disabled>Chốt lượt</button>
+            </div>
+            <div class="legend" id="combo-status">Xoay một chuỗi rồi dừng để xem tên công thức.</div>
+            <div id="combo-list" aria-live="polite"></div>
             <small class="legend">Bật con quay, căn xanh lá phía trước. Xoay cả khối khoảng 90° để ghi x, y, z. Lát giữa và nước rộng được suy ra khi mặt ngoài và con quay chuyển động cùng lúc. Bỏ chọn nhận dạng để xem tín hiệu gốc. Xoay cả khối không tính TPS.</small>
           </div>
           <div class="box sc-train">
@@ -1137,10 +1145,45 @@
       }
     }
 
+    const comboList=$('#combo-list'),comboStatus=$('#combo-status'),comboEnd=$('#combo-end');
+    const comboDelay=$('#combo-delay');
+    let combo=[],comboTimer=0,comboNo=0;
+    function finishCombo(){
+      clearTimeout(comboTimer);
+      if(!combo.length)return;
+      const data=interpreted?N.infer(combo):combo.filter(r=>!N.rotation(r.move)).map(r=>({...r,move:r.raw||r.move}));
+      combo=[];comboEnd.disabled=true;comboStatus.textContent='';
+      if(!data.length)return;
+      const alg=stats.turns(data,mergeMoves).map(r=>r.move).join(' ');
+      identifyCombo??=window.ComboMatcher.create(SETS,rouxSets);
+      const match=identifyCombo(alg);
+      const row=el(`<div class="combo-row"><small>#${++comboNo}</small><div><b>${esc(match?.label||'Chưa nhận diện')}</b>${match?.equivalent?' <small>· cùng trường hợp</small>':''}<code>${esc(alg)}</code></div>${match?.item?'<button class="btn sm">Xem thẻ</button>':''}</div>`);
+      if(match?.item)row.querySelector('button').onclick=()=>openDetail(match.item,[match.item]);
+      comboList.prepend(row);
+      if(comboList.childElementCount>50)comboList.lastElementChild.remove();
+      comboList.scrollTop=0;
+    }
+    function clearCombos(){
+      clearTimeout(comboTimer);combo=[];comboNo=0;comboList.replaceChildren();
+      comboEnd.disabled=true;comboStatus.textContent='Xoay một chuỗi rồi dừng để xem tên công thức.';
+    }
+    function collectCombo(rec){
+      if(combo.length&&rec.ts-combo.at(-1).ts>=Number(comboDelay.value))finishCombo();
+      if(!combo.length){comboEnd.disabled=false;comboStatus.textContent='Đang ghi lượt '+(comboNo+1)+'…';}
+      combo.push(rec);
+      clearTimeout(comboTimer);
+      comboTimer=setTimeout(finishCombo,Number(comboDelay.value));
+    }
+    comboEnd.onclick=finishCombo;
+    comboDelay.onchange=()=>{
+      clearTimeout(comboTimer);
+      if(combo.length)comboTimer=setTimeout(finishCombo,Math.max(0,Number(comboDelay.value)+combo.at(-1).ts-performance.now()));
+    };
     // Luyện công thức: hỗ trợ nước kép (vd R2 = xoay R hai lần hoặc R' hai lần) và báo quay ngược khi sai
     let halfDone = '', trainTimer=0, pending=[], simulating=false;
     const invQ=C.invertToken;
     function record(rec){
+      collectCombo(rec);
       events.push(rec);
       if(events.length>500)events.shift();
       if(!logFrame)logFrame=requestAnimationFrame(()=>{logFrame=0;updateLog();});
@@ -1231,7 +1274,7 @@
         P.liveMove(data.move, data.state);
         if(!simulating)record({move:orientation.project(data.move),raw:data.move,ts:data.ts,cubeMs:data.cubeMs});
       } else if (type === 'reset') {
-        events=[];orientation.reset();
+        clearCombos();events=[];orientation.reset();
         if(!SC.status.connected)P.gyroMat=null;
         resetTrainer(true);
         P.load(C.clone(SC.state), '');
@@ -1243,7 +1286,7 @@
     });
     let logFrame = 0;
     const speedTick=setInterval(updateSpeed,100);
-    stopHero = () => { gyro.destroy(); off(); cancelAnimationFrame(logFrame); clearInterval(speedTick); clearTimeout(trainTimer); };
+    stopHero = () => { gyro.destroy(); off(); cancelAnimationFrame(logFrame); clearInterval(speedTick); clearTimeout(trainTimer); clearTimeout(comboTimer); };
 
     $('#scconn').onclick = () => { if (SC.status.connected) SC.disconnect(); else SC.connect(); };
     $('#scsync').onclick = () => SC.resetState();
@@ -1267,7 +1310,7 @@
       if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(txt).catch(() => {});
       const b = $('#sccopy'); b.textContent = '✓ Đã chép'; setTimeout(() => { if (b) b.textContent = '📋 Chép'; }, 1200);
     };
-    $('#scclear').onclick = () => { events=[]; SC.history.length = 0; SC.status.moveCount = 0; resetTrainer(true); updateLog(); };
+    $('#scclear').onclick = () => { clearCombos(); events=[]; SC.history.length = 0; SC.status.moveCount = 0; resetTrainer(true); updateLog(); };
     view.querySelector('.sc-sim-btns').onclick = e => {
       const b = e.target.closest('[data-mv]'); if (!b) return;
       const move=b.dataset.mv;

@@ -1,5 +1,5 @@
 /* Sinh tự động bởi tools/build-web.js */
-const CACHE = 'rubik-academy-b8c8993ba6';
+const CACHE = 'rubik-academy-2ba4a8963b';
 const FILES = [
  "index.html",
  "update.html",
@@ -9,6 +9,7 @@ const FILES = [
  "js/bigcube.js",
  "js/bluetooth.js",
  "js/case-trainer.js",
+ "js/combo-matcher.js",
  "js/cube.js",
  "js/data-basics.js",
  "js/data-big.js",
@@ -33,13 +34,13 @@ const FILES = [
 const assets = new Map(FILES.map(f => [new URL(f,self.registration.scope).href,f]));
 assets.set(self.registration.scope, 'index.html');
 self.addEventListener('install', e => {
-  e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES.map(f => new Request(f+'?v=b8c8993ba6', { cache: 'reload' })))).then(() => self.skipWaiting()));
+  e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES.map(f => new Request(f+'?v=2ba4a8963b', { cache: 'reload' })))).then(() => self.skipWaiting()));
 });
 self.addEventListener('activate', e => {
   e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k.startsWith('rubik-academy-') && k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim()));
 });
 self.addEventListener('message', e => {
-  if (e.data?.type === 'ra-version') e.source?.postMessage({type:'ra-version',version:'b8c8993ba6'});
+  if (e.data?.type === 'ra-version') e.source?.postMessage({type:'ra-version',version:'2ba4a8963b'});
 });
 self.addEventListener('fetch', e => {
   if (e.request.method !== 'GET') return;
@@ -48,6 +49,6 @@ self.addEventListener('fetch', e => {
   url.hash = '';
   const file = assets.get(url.href);
   if (!file) return;
-  const key = file+'?v=b8c8993ba6';
+  const key = file+'?v=2ba4a8963b';
   e.respondWith(caches.open(CACHE).then(async c => (await c.match(key)) || fetch(key)));
 });
