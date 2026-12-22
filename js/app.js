@@ -993,7 +993,7 @@
       applied=null;
       since=performance.now();last=0;
       sample=null;step=-1;promptPose();
-      P.clearGyro();P.resetView();status();
+      P.onPoseReset?.();P.clearGyro();P.resetView();status();
     }
     toggle.onchange=()=>reset();
     btn.textContent='Căn xanh lá phía trước';
@@ -1069,7 +1069,7 @@
             <div class="sc-loghead">
               <b>📝 Ghi nhận chuyển động trực tiếp</b>
               <label class="sc-chk"><input type="checkbox" id="scmerge" checked> Gộp nước (R R → R2)</label>
-              <label class="sc-chk"><input type="checkbox" id="scnotation" checked> Nhận dạng M, E, S</label>
+              <label class="sc-chk"><input type="checkbox" id="scnotation" checked> Nhận dạng M, E, S và nước rộng</label>
               <button class="btn sm" id="sccopy">📋 Chép</button>
               <button class="btn sm" id="scclear">🧹 Xoá log</button>
             </div>
@@ -1081,7 +1081,7 @@
             </div>
             <div class="legend" id="combo-status">Xoay một chuỗi rồi dừng để xem tên công thức.</div>
             <div id="combo-list" aria-live="polite"></div>
-            <small class="legend">Vàng trên · Xanh lá trước. Con quay chỉ điều khiển hình 3D. Xoay cả khối không đổi tên mặt và không được ghi vào nhật ký. Bỏ chọn nhận dạng để xem từng nước mặt ngoài.</small>
+            <small class="legend">Vàng trên · Xanh lá trước. Bật con quay để phân biệt f, d, r, b, u, l với nước một mặt. Xoay cả khối không ghi vào nhật ký. Bỏ chọn nhận dạng để xem từng nước mặt ngoài.</small>
           </div>
           <div class="box sc-train">
             <div class="sc-loghead">
@@ -1103,6 +1103,13 @@
     const P = regPlayer(new R.Player($('#sccv'), { size: 350, colorFn: colorFnOf() }));
     P.load(SC ? C.clone(SC.state) : C.solved(), '');
     const gyro=gyroControls($('#sccv').parentElement,P,()=>SC.status.orient);
+
+    const wide=N.wideDetector();
+    P.onPoseReset=wide.reset;
+    P.onPose=mat=>{
+      if(wide.sample(mat,performance.now())&&!logFrame)
+        logFrame=requestAnimationFrame(()=>{logFrame=0;updateLog();});
+    };
 
     function updateStatus() {
       const st = SC.status;
@@ -1182,6 +1189,7 @@
     let halfDone = '', trainTimer=0, pending=[], simulating=false;
     const invQ=C.invertToken;
     function record(rec){
+      wide.face(rec);
       collectCombo(rec);
       events.push(rec);
       if(events.length>500)events.shift();
@@ -1270,7 +1278,7 @@
         P.liveMove(data.move, data.state);
         if(!simulating)record({move:data.move,raw:data.move,ts:data.ts,cubeMs:data.cubeMs});
       } else if (type === 'reset') {
-        clearCombos();events=[];
+        clearCombos();wide.reset();events=[];
         if(!SC.status.connected)P.gyroMat=null;
         resetTrainer(true);
         P.load(C.clone(SC.state), '');
@@ -1306,7 +1314,7 @@
       if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(txt).catch(() => {});
       const b = $('#sccopy'); b.textContent = '✓ Đã chép'; setTimeout(() => { if (b) b.textContent = '📋 Chép'; }, 1200);
     };
-    $('#scclear').onclick = () => { clearCombos(); events=[]; SC.history.length = 0; SC.status.moveCount = 0; resetTrainer(true); updateLog(); };
+    $('#scclear').onclick = () => { clearCombos(); wide.clear(); events=[]; SC.history.length = 0; SC.status.moveCount = 0; resetTrainer(true); updateLog(); };
     view.querySelector('.sc-sim-btns').onclick = e => {
       const b = e.target.closest('[data-mv]'); if (!b) return;
       const move=b.dataset.mv;

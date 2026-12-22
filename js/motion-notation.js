@@ -23,7 +23,7 @@
     return directions.find(([,p])=>C.eq(p,v))[0]+t.slice(1);
   }
   const rotations=[...'xyz'].flatMap(a=>['',"'",'2'].map(s=>[a+s,matrix(a+s)]));
-  function create(){
+  function create(local=false){
     let frame=identity;
     return {
       reset(){frame=identity;},
@@ -31,7 +31,7 @@
       project(t){return project(frame,t);},
       pose(mat){
         for(const [token,m] of rotations){
-          const next=multiply(m,frame);
+          const next=local?multiply(frame,m):multiply(m,frame);
           // trace(R1ᵀ R2) = 1 + 2 cos(angle). Chấp nhận sai số khoảng 28°.
           if(next.reduce((s,x,i)=>s+x*mat[i],0)>2.76){
             frame=next;
@@ -116,6 +116,38 @@
     });
     return records.flatMap((r,i)=>used.has(i)?[]:[replace.get(i)||r]);
   }
+  // A pose alone never creates a turn. Match one companion face in cube coordinates.
+  function wideDetector(){
+    const pose=create(true);
+    let hints=[],faces=[];
+    function match(face,hint){
+      if(face.wide||Math.abs(face.ts-hint.ts)>130)return false;
+      const decoded=infer([face,hint]);
+      if(decoded.length!==1||!/^([rludfb])['2]?$/.test(decoded[0].move))return false;
+      face.wide=decoded[0].move;
+      return true;
+    }
+    return {
+      clear(){hints=[];faces=[];},
+      reset(){pose.reset();hints=[];faces=[];},
+      face(rec){
+        if(rec.manual||!/^[URFDLB]/.test(rec.move))return;
+        hints=hints.filter(h=>rec.ts-h.ts<=130);
+        const i=hints.findIndex(h=>match(rec,h));
+        if(i>=0)hints.splice(i,1);
+        else faces=[rec,...faces.filter(f=>rec.ts-f.ts<=130)];
+      },
+      sample(mat,ts){
+        const move=pose.pose(mat);
+        if(!move)return false;
+        const hint={move,ts};
+        faces=faces.filter(f=>ts-f.ts<=130);
+        if(faces.some(f=>match(f,hint)))return true;
+        hints=[hint,...hints.filter(h=>ts-h.ts<=130)];
+        return false;
+      }
+    };
+  }
   // Fixed centers. Only simultaneous opposite faces can indicate a slice.
   function fixed(records){
     const faces=records.filter(r=>!rotation(r.move)),out=[];
@@ -138,10 +170,10 @@
           }
         }
       }
-      out.push(a);
+      out.push(a.wide?{...a,move:a.wide}:a);
     }
     return out;
   }
-  const api={fixed,sliceWindow,create,infer,rotation,matrix,multiply};
+  const api={wideDetector,fixed,sliceWindow,create,infer,rotation,matrix,multiply};
   if(typeof module!=='undefined')module.exports=api;else root.MotionNotation=api;
 })(typeof window==='undefined'?globalThis:window);
