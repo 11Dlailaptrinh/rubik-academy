@@ -8,17 +8,47 @@
     }
     return host;
   }
-  // Hai lần 90° liên tiếp cùng chiều tính một nước kép, kể cả khi dừng giữa hai lần.
-  function turns(records,merge=true){
+  // Use one clock for a solve. Delayed history packets may lack device times.
+  function timeline(records){
+    const first=records[0];
+    const host=records.map(r=>Math.max(0,Math.round(r.ts-first.ts)));
+    const fallback=()=>({ms:host,clock:'host',estimated:host.some((t,i)=>i&&t-host[i-1]<5)});
+    if(records.length<2||!Number.isFinite(first.cubeMs)||!Number.isFinite(records.at(-1).cubeMs))return fallback();
+    const ms=[0];
+    let last=0,estimated=false;
+    for(let i=1;i<records.length;i++){
+      const r=records[i];
+      if(!Number.isFinite(r.cubeMs))continue;
+      const t=(r.cubeMs-first.cubeMs)>>>0;
+      if(t<=ms[last]||Math.abs(t-host[i])>Math.max(2000,host[i]*.08))return fallback();
+      for(let j=last+1;j<i;j++){
+        ms[j]=Math.round(ms[last]+(t-ms[last])*(j-last)/(i-last));
+        estimated=true;
+      }
+      ms[i]=t;
+      last=i;
+    }
+    return {ms,clock:'cube',estimated};
+  }
+  const doubleMs=500;
+  function turns(records,merge=true,clock){
     if(!merge)return records;
     const out=[];
-    for(const rec of records){
+    for(const [i,rec] of records.entries()){
       const prev=out.at(-1);
-      if(prev && prev.move===rec.move && !rec.move.endsWith('2'))
-        out[out.length-1]={...rec,move:rec.move[0]+'2'};
+      if(prev&&prev.move===rec.move&&!rec.move.endsWith('2')&&
+        (clock?clock[i]-clock[i-1]:elapsed(prev,rec))<=doubleMs)
+        out[out.length-1]={...rec,move:rec.move[0]+'2',first:prev};
       else out.push(rec);
     }
     return out;
+  }
+  function measure(records,start,firstTurn){
+    const {ms,clock,estimated}=timeline(records);
+    const offset=firstTurn?0:Math.max(0,Math.round(records[0].ts-start));
+    const timed=records.map(({move,solved},i)=>({move,solved,at:ms[i]+offset}));
+    const counted=turns(timed,true,ms);
+    return {counted,clock,estimated,span:ms.at(-1),end:timed.at(-1).at};
   }
   function rate(n,ms,fromFirst=true){
     const intervals=n-(fromFirst?1:0);
@@ -38,10 +68,10 @@
     return rate(list.length-i,span)*Math.min(1,averageGap/Math.max(1,idle));
   }
   // Rebuild from the solved endpoint. BLE records share a mutable state object.
-  function analyze(records,total,start,firstTurn){
+  function analyze(records,total,start,firstTurn,measurement){
     if(!records.length||!records.at(-1).solved||!Number.isFinite(total)||total<0)return null;
     const C=typeof module!=='undefined'?require('./cube'):root.Cube;
-    const moves=turns(records),state=C.solved(),n=moves.length;
+    const moves=(measurement||measure(records,start,firstTurn)).counted,state=C.solved(),n=moves.length;
     const cross=state.filter(s=>s.home[1]===-1&&Math.abs(s.home[0])+Math.abs(s.home[2])===1);
     const top=state.filter(s=>s.c==='U');
     const slots=['FR','FL','BR','BL'].map(name=>{
@@ -58,7 +88,7 @@
     }
     const times=[0];
     for(const [i,r] of moves.entries()){
-      const time=firstTurn?elapsed(records[0],r):r.ts-start;
+      const time=r.at;
       times.push(i===n-1?total:Math.max(times[i],Math.min(total,Math.round(time))));
     }
     const segment=(a,b)=>({ms:times[b]-times[a],count:b-a});
@@ -88,7 +118,7 @@
     return {splits:phases,pairs};
   }
   function splits(...args){return analyze(...args)?.splits??null;}
-  const api={analyze,splits,elapsed,turns,rate,live};
+  const api={measure,timeline,doubleMs,analyze,splits,elapsed,turns,rate,live};
   if(typeof module!=='undefined')module.exports=api;else root.TurnStats=api;
 })(typeof window!=='undefined'?window:globalThis);
 

@@ -175,7 +175,7 @@
       } else if (phase === 'hold') { setPhase('idle'); }
       else if (phase === 'ihold') setPhase('inspect');
     }
-    let solveMoves = [], firstTurnStart=false, interrupted=false;
+    let solveMoves = [], finishedMoves=[], firstTurnStart=false, interrupted=false;
     const stats=root.TurnStats;
     // Older solves have move strings and stage times but no timestamps per turn.
     // Rebuild counts without changing the original history or inventing pair times.
@@ -197,28 +197,43 @@
     }
     function moveSummary(s){
       const n=s.turnCount??s.m.split(' ').length;
-      const speed=stats.rate(n,s.t,!!s.firstTurn);
+      const speed=stats.rate(n,s.t,false);
       return n+' nước'+(s.incomplete?' · thiếu dữ liệu':speed?' · '+speed.toFixed(2)+' TPS':'');
     }
-    function start(pen,firstTurn=false) { interrupted=!!SC?.status.syncWarning; $('#cfop-report').replaceChildren(); solveMoves = []; firstTurnStart=firstTurn; inspPen = pen; t0 = performance.now(); setPhase('running'); cancelAnimationFrame(raf); raf = requestAnimationFrame(tick); }
-    function stop(tm) { // tm: thời gian chính xác do Speed Stack / BT Timer gửi về
-      const t = typeof tm === 'number' ? tm : Math.round(performance.now() - t0); cancelAnimationFrame(raf);
+    function start(pen,firstTurn=false,stamp=performance.now()) { interrupted=!!SC?.status.syncWarning; $('#cfop-report').replaceChildren(); solveMoves = []; firstTurnStart=firstTurn; inspPen = pen; t0 = stamp; setPhase('running'); cancelAnimationFrame(raf); raf = requestAnimationFrame(tick); }
+    function stop(tm,autoSolved=false) { // tm: thời gian chính xác do Speed Stack / BT Timer gửi về
+      const stopAt=performance.now();
+      const measure=solveMoves.length?stats.measure(solveMoves,t0,firstTurnStart):null;
+      const t=autoSolved?measure.end:typeof tm==='number'?tm:Math.round(stopAt-t0);
+      cancelAnimationFrame(raf);
+      if(autoSolved&&t<=0){
+        cancel();
+        $('#tmlast').textContent='Chưa đủ mốc thời gian để lưu lượt giải.';
+        $('#cfop-report').replaceChildren();
+        return;
+      }
       const prevBest = Math.min(...list().map(val));
       const s = { t, p: inspPen, s: scr, d: Date.now(), z: db.pz };
       if (solveMoves.length && db.pz === '3x3') {
-        const counted=stats.turns(solveMoves);
+        const {counted,clock,estimated,span}=measure;
+        s.clock=clock;
+        s.estimated=estimated;
+        s.span=span;
+        s.at=counted.map(r=>r.at);
+        s.doubles=counted.flatMap((r,i)=>r.first?[[i,r.at-r.first.at]]:[]);
         s.m=counted.map(r=>r.move).join(' ');
         s.turnCount=counted.length;
         s.firstTurn=firstTurnStart;
         s.incomplete=interrupted||!!SC.status.syncWarning;
-        if(!s.incomplete)Object.assign(s,stats.analyze(solveMoves,t,t0,firstTurnStart));
+        if(!s.incomplete)Object.assign(s,stats.analyze(solveMoves,t,t0,firstTurnStart,measure));
       }
+      if(measure)finishedMoves=measure.counted;
       solveMoves = [];
       db.solves.push(s); save();
       setPhase('idle'); timeEl.textContent = fmtSolve(s);
       const tps = s.m && t > 0 ? ` · <span>${moveSummary(s)}</span>` : '';
       $('#tmlast').innerHTML = (val(s) < prevBest && list().length > 1 ? '<span class="tm-pb">🎉 Kỷ lục mới!</span>' : '') + (tps ? `<span class="tm-scinfo">${tps}</span>` : '');
-      sel = s; newScr(); drawStats();
+      sel = s; newScr(); drawStats(); updateScLive();
     }
     function cancel() { clearTimeout(holdTimer); cancelAnimationFrame(raf); smRun = false; btRun = false; solveMoves = []; setPhase('idle'); timeEl.textContent = '0.00'; }
 
@@ -352,40 +367,35 @@
     }
     function updateScLive() {
       const live = $('#tmsclive'); if (!live || !scOn() || db.pz !== '3x3') return;
-      const turns=stats.turns(phase==='running'?solveMoves:SC.history);
+      const turns=phase==='running'&&solveMoves.length?stats.measure(solveMoves,t0,firstTurnStart).counted:
+        phase==='idle'?finishedMoves:[];
       const recent=turns.slice(-20).map(r=>r.move);
       const badge = SC.status.solved ? '<span class="sc-badge ok">Đã giải ✓</span>' : '<span class="sc-badge">Đang xoay</span>';
-      live.innerHTML = `${badge} <b>${turns.length} nước</b> <code>${esc(recent.join(' ') || 'Xoay khối Smart Cube để xem trực tiếp…')}</code>`;
+      live.innerHTML = `${badge} <b>${turns.length} nước</b> <code>${esc(recent.join(' ') || 'Chưa có nước trong lượt giải')}</code>`;
     }
+    let previewFrame=0;
     function onScMove(rec) {
-      if (db.pz === '3x3') {
-        drawPreview();
-        if (phase === 'running') {
-          solveMoves.push(rec);
-          updateScLive();
-          if ((db.scAuto||firstTurnStart) && !smOn() && !btOn() && rec.solved) {
-            stop(firstTurnStart ? Math.round(stats.elapsed(solveMoves[0],rec)) : undefined);
-            return;
-          }
-        } else if ((db.scAuto||phase==='scwait') && !smOn() && !btOn()) {
-          if (phase === 'scwait') {
-            start(0,true);
-            solveMoves.push(rec);
-          } else if (inInsp()) {
-            const e = (performance.now() - inspT0) / 1000;
-            start(e >= 17 ? -1 : e >= 15 ? 2000 : 0,true);
-            solveMoves.push(rec);
-          }
-        }
-        if(firstTurnStart&&phase==='running'&&rec.solved&&solveMoves.length===1){stop(0);return;}
-        updateScLive();
+      // Keep rendering out of the Bluetooth callback, especially during bursts.
+      if(!previewFrame)previewFrame=requestAnimationFrame(()=>{
+        previewFrame=0;drawPreview();updateScLive();
+      });
+      if(phase!=='running'){
+        finishedMoves=[];
+        if(smOn()||btOn())return;
+        if(phase==='scwait')start(0,true,rec.ts);
+        else if(db.scAuto&&inInsp()){
+          const e=(rec.ts-inspT0)/1000;
+          start(e>=17?-1:e>=15?2000:0,true,rec.ts);
+        }else return;
       }
+      solveMoves.push(rec);
+      if((db.scAuto||firstTurnStart)&&!smOn()&&!btOn()&&rec.solved)stop(undefined,true);
     }
     if (SC) {
       scOff = SC.on((type, data) => {
         if(phase==='running'&&(type==='reset'||!SC.status.connected||SC.status.syncWarning))interrupted=true;
         if (type === 'move') onScMove(data);
-        else if (type === 'reset') scBar();
+        else if (type === 'reset') {finishedMoves=[];scBar();}
         else scBar();
       });
       $('#tmsc').onclick = e => {
@@ -401,7 +411,7 @@
         timeEl.textContent = '0.00';
         $('#cfop-report').replaceChildren();
         $('#tmlast').replaceChildren();
-        setPhase('scwait');
+        setPhase('scwait');updateScLive();
       };
       $('#tmscsync').onclick = e => { e.currentTarget.blur(); SC.resetState(); };
       $('#tmscdc').onclick = () => SC.disconnect();
@@ -493,11 +503,17 @@
         return `<div class="pair-row"><b>Cặp ${i+1} <span>${esc(slot)} · ${positions[slot]}</span></b><strong>${Number(count)} nước</strong><span>${seconds}</span>
           ${count?`<code>${moves}</code>`:`<small>${note}</small>`}</div>`;
       }).join('');
+      const doubles=new Map(s.doubles||[]);
+      const audit=s.at?.length===tokens.length?`<details class="phase-moves"><summary>Mốc thời gian · ${s.clock==='cube'?'đồng hồ khối':'đồng hồ máy'}${s.estimated?' · có mốc ước tính':''}</summary>
+        <small>Từ tín hiệu đầu đến cuối ${(s.span/1000).toFixed(3)} s. ${s.firstTurn?'Tính từ tín hiệu xoay đầu tiên.':'Lượt giải tính từ khi bật đồng hồ.'}</small>
+        <p>Hai lần xoay cùng mặt, cùng chiều cách nhau tối đa ${stats.doubleMs} ms tính là một nước kép. Số ms cạnh nước kép là khoảng cách giữa hai tín hiệu.</p>
+        <table class="turn-audit"><thead><tr><th>STT</th><th>Nước</th><th>Mốc (s)</th><th>Khoảng (s)</th></tr></thead><tbody>${tokens.map((m,i)=>`<tr><td>${i+1}</td><td>${esc(m)}${doubles.has(i)?`<small> · ${Number(doubles.get(i))} ms</small>`:''}</td><td>${(s.at[i]/1000).toFixed(3)}</td><td>${((s.at[i]-(s.at[i-1]||0))/1000).toFixed(3)}</td></tr>`).join('')}</tbody></table></details>`:'';
       box.innerHTML=`<div class="split-title"><b>Phân tích CFOP</b><span>${(Math.floor(s.t/10)/100).toFixed(2)} s · ${Number(s.turnCount)} nước</span></div>
         <div class="split-bar">${s.splits.map(({ms})=>`<i style="flex:${Number(ms)}"></i>`).join('')}</div>
         <div class="split-grid">${s.splits.map(({count,ms},i)=>`<div><b>${names[i]}</b><strong>${times[i]} s</strong><small>${Number(count)} nước</small></div>`).join('')}</div>
         <div class="pair-list"><div class="split-title"><b>4 cặp F2L</b><span>${Number(s.splits[1].count)} nước</span></div>${pairRows}</div>
         <details class="phase-moves"><summary>Xem nước xoay từng chặng</summary>${phaseMoves.map((moves,i)=>`<div><b>${names[i]}</b><code>${moves||'—'}</code></div>`).join('')}</details>
+        ${audit}
         <small>Cross trắng · U2 tính 1 nước · Thời gian chưa cộng phạt${s.legacy?' · Lượt cũ chỉ lưu thời gian từng chặng.':''}</small>`;
     }
     function drawHist(items, vals) {
@@ -538,7 +554,7 @@
     const L0 = list(); if (L0.length) timeEl.textContent = fmtSolve(L0[L0.length - 1]);
     const api = {
       destroy() {
-        cancel(); document.body.classList.remove('timing');
+        cancelAnimationFrame(previewFrame);cancel(); document.body.classList.remove('timing');
         if (smOff) { smOff(); SM.stop(); } // nhả micro khi rời trang bấm giờ
         if (btOff) btOff();
         if (scOff) scOff();

@@ -1057,3 +1057,8 @@ main{padding:16px 14px 32px}
 .pair-row b span{display:block;margin:0;font-size:11px}
 .pair-list .split-title{padding:8px 10px}
 }
+.turn-audit{width:100%;border-collapse:collapse;text-align:right;font-size:13px;font-variant-numeric:tabular-nums}
+.turn-audit th,.turn-audit td{padding:6px 3px;border-bottom:1px solid var(--line)}
+.turn-audit td:nth-child(2){color:var(--accent);font-weight:700}
+.turn-audit th:first-child,.turn-audit td:first-child{text-align:left}
+@media(max-width:390px){.turn-audit{font-size:11px}}

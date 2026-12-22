@@ -1040,7 +1040,7 @@
       const shown = stream.map(x=>x.move);
       $('#scsol').innerHTML = SC.status.solved ? '<span style="color:var(--ok)">✓ Đã giải</span>' : '<span style="color:var(--accent)">Đang xoay</span>';
       $('#scnum').textContent = String(recentTurns.length);
-      const dt = recentTurns.length>1 ? stats.elapsed(recentTurns[0],recentTurns.at(-1))/1000 : 0;
+      const dt = recentTurns.length ? stats.elapsed(recentTurns[0].first||recentTurns[0],recentTurns.at(-1))/1000 : 0;
       $('#sctm').textContent = dt ? dt.toFixed(2) + 's' : '0.00s';
       updateSpeed();
       const box = $('#scmoves');
