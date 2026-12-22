@@ -1168,12 +1168,16 @@
     function flush(){
       trainTimer=0;
       const cutoff=performance.now()-180;
-      pending=N.infer(pending);
-      while(pending.length&&pending[0].ts<=cutoff){
-        const r=pending.shift();
+      // Giữ gói gốc khi chưa đủ thời gian nhận nửa sau của M2.
+      const decoded=N.infer(pending);
+      let through=-Infinity;
+      for(const r of decoded){
+        if(r.ts>cutoff)break;
         feedTrainer(r.move,r);
+        through=Math.max(through,r.ts);
       }
-      if(pending.length)trainTimer=setTimeout(flush,Math.max(5,pending[0].ts-cutoff+1));
+      if(through>-Infinity)pending=pending.filter(r=>r.ts>through);
+      if(pending.length)trainTimer=setTimeout(flush,Math.max(5,N.infer(pending)[0].ts-cutoff+1));
     }
     P.onPose=mat=>{
       const move=orientation.pose(mat);

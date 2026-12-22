@@ -42,10 +42,41 @@
     };
   }
   // M = x' L' R, E = y' D' U, S = z F' B. Một mặt bù tạo nước rộng.
+  // Khi hai nửa đến sát nhau, GAN có thể gửi hai cặp R/L nhưng chỉ một
+  // mốc con quay. Xét cả cụm trước khi tách từng nước 90°.
+  function doubleSlice(records,start){
+    const span=records[start].ts;
+    const faces=[],gyro=[];
+    for(let i=start;i<Math.min(start+6,records.length);i++){
+      const r=records[i];
+      if(r.manual||r.ts-span>180)return;
+      if(rotation(r.move))gyro.push(r.move);
+      else faces.push(r);
+      if(faces.length>4||gyro.length>2)return;
+      if(faces.length!==4||!gyro.length)continue;
+      const axis=axes.indexOf(gyro[0][0]),pair=['RL','UD','FB'][axis];
+      if(gyro.length===2&&(gyro[0]!==gyro[1]||gyro[0].endsWith('2')))return;
+      const a=faces.filter(f=>f.move[0]===pair[0]),b=faces.filter(f=>f.move[0]===pair[1]);
+      if(a.length!==2||b.length!==2||faces.some(f=>f.move.endsWith('2')))return;
+      if(a.some((f,j)=>f.move.slice(1)===b[j].move.slice(1)||Math.abs(f.ts-b[j].ts)>70))return;
+      if(gyro.length===1&&!gyro[0].endsWith('2')){
+        const next=records[i+1];
+        if(next&&!next.manual&&next.move[0]===gyro[0][0]&&next.ts-span<=180)continue;
+        if(r.ts-span>140)return;
+      }
+      return {end:i,move:'MES'[axis]+'2',ts:r.ts};
+    }
+  }
   function infer(records){
     const used=new Set(),replace=new Map();
+    for(let i=0;i<records.length;i++){
+      const match=doubleSlice(records,i);
+      if(!match)continue;
+      for(;i<match.end;i++)used.add(i);
+      replace.set(i,{move:match.move,ts:match.ts});
+    }
     records.forEach(({move,ts},i)=>{
-      if(!rotation(move)||records[i].manual)return;
+      if(used.has(i)||replace.has(i)||!rotation(move)||records[i].manual)return;
       const axis=axes.indexOf(move[0]),q=C.parseMove(move).q;
       const plus='RUF'[axis],minus='LDB'[axis];
       const expected=[plus+suffix(-q),minus+suffix(q)];
@@ -53,7 +84,7 @@
       for(const dir of [-1,1]){
         for(let j=i+dir;records[j];j+=dir){
           const r=records[j];
-          if(r.manual||Math.abs(r.ts-ts)>180||used.has(j))break;
+          if(r.manual||Math.abs(r.ts-ts)>180||used.has(j)||replace.has(j))break;
           if(q===2){
             if(![plus,minus].includes(r.move[0])||found.length>=4)break;
           }else if(!expected.includes(r.move)||found.some(k=>records[k].move===r.move))break;
