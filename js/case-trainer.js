@@ -78,15 +78,7 @@
     const label=box.querySelector('.case-status'),info=box.querySelector('small');
     const tokens=[...sheet.querySelectorAll('#algbox .mv')];
     const setupAvailable=setup.some(s=>s.turns.length);
-    const canTrack=main.length>0;
-    const pose=root.MotionNotation.create();
-    let hasGyro=false;
-    player.onPose=matrix=>{
-      const mv=pose.pose(matrix);
-      hasGyro=true;
-      if(mv&&run&&!run.done&&/^[xyz]/.test(run.fix||run.next))
-        accept(mv,{ts:performance.now()});
-    };
+    const canTrack=main.some(s=>s.turns.length);
     function draw(){
       const active=run&&!run.done;
       get('start').textContent=st.connecting?'Đang kết nối…':!st.connected?'📡 Kết nối Smart Cube':active||run?.done?'↻ Luyện lại':'📡 Luyện công thức';
@@ -106,13 +98,12 @@
         label.textContent=(preparing?'Tạo từ khối đã giải':'Luyện')+' · '+(run.index+1)+'/'+steps.length+' · '+steps[run.index].name+' → Xoay '+run.next;
       }
       info.textContent=st.syncWarning || (run?.done?'Nhanh nhất '+best.toFixed(2)+' giây · '+errors+' lần sai lượt vừa rồi':
-        'Giữ vàng trên, xanh lá trước. Xoay theo chữ sau mũi tên. Lát giữa và nước rộng được đổi sang mặt ngoài. '+(hasGyro?'Con quay kiểm tra x y z.':'Chưa nhận con quay, bỏ qua x y z trong công thức có xoay mặt.'));
+        'Giữ vàng trên, xanh lá trước. Xoay theo chữ sau mũi tên. Lát giữa và nước rộng được đổi sang mặt ngoài. Bỏ qua xoay cả khối.');
     }
     function start(isSetup){
       preparing=isSetup;
       const steps=preparing?setup:main;
-      const trackRotations=hasGyro||!steps.some(s=>s.turns.length);
-      run=tracker(steps.map(s=>trackRotations&&!s.turns.length?{...s,turns:[s.name]}:s));
+      run=tracker(steps);
       errors=0;started=null;
       player.seek(preparing?0:run.index);
       draw();

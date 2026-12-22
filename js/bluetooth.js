@@ -817,7 +817,6 @@
 
   const scListeners = new Set();
   let scOrient = 'cfop';
-  try { const o = localStorage.getItem(ORIENT_KEY); if (o === 'wca' || o === 'cfop') scOrient = o; } catch (e) { /* bỏ qua */ }
   const scStatus = { on: false, connected: false, connecting: false, name: '', protocol: '', battery: null, error: '', orient: scOrient, moveCount: 0, solved: true };
   let scState = C ? C.solved() : [];
   let scHistory = [];

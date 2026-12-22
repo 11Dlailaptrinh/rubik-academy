@@ -116,6 +116,32 @@
     });
     return records.flatMap((r,i)=>used.has(i)?[]:[replace.get(i)||r]);
   }
-  const api={sliceWindow,create,infer,rotation,matrix,multiply};
+  // Fixed centers. Only simultaneous opposite faces can indicate a slice.
+  function fixed(records){
+    const faces=records.filter(r=>!rotation(r.move)),out=[];
+    for(let i=0;i<faces.length;i++){
+      const a=faces[i],b=faces[i+1];
+      const pair=doubleSlice(faces,i);
+      if(pair){out.push({move:pair.move,ts:pair.ts});i=pair.end;continue;}
+      if(b&&!a.manual&&!b.manual&&b.ts-a.ts<=180){
+        const dt=Number.isFinite(a.cubeMs)&&Number.isFinite(b.cubeMs)
+          ?Math.abs((b.cubeMs-a.cubeMs)|0):b.ts-a.ts;
+        if(dt<=45){
+          const k=['RL','UD','BF'].findIndex(p=>p===a.move[0]+b.move[0]||p===b.move[0]+a.move[0]);
+          if(k>=0){
+            const first='RUB'[k]===a.move[0]?a:b;
+            const second=first===a?b:a;
+            const q=C.parseMove(first.move).q,v=C.parseMove(second.move).q;
+            if(q===-v||q===2&&v===2){
+              out.push({...b,move:'MES'[k]+suffix(q)});i++;continue;
+            }
+          }
+        }
+      }
+      out.push(a);
+    }
+    return out;
+  }
+  const api={fixed,sliceWindow,create,infer,rotation,matrix,multiply};
   if(typeof module!=='undefined')module.exports=api;else root.MotionNotation=api;
 })(typeof window==='undefined'?globalThis:window);

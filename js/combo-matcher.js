@@ -22,10 +22,16 @@
   }
   function create(sets,roux){
     const exact=new Map(),oll=new Map(),pll=new Map(),pairs=new Map();
+    const fixed=new Map();
     function add(alg,label,item){
       if(!alg)return;
       const key=canonical(alg);
       if(!exact.has(key))exact.set(key,{label,item});
+      if(/[xyz]/.test(key)&&!fixed.has(key)){
+        const turns=root.CaseTrainer.plan(key).flatMap(s=>s.turns);
+        const alias=canonical(turns.join(' '));
+        if(alias&&!fixed.has(alias))fixed.set(alias,{label,item});
+      }
     }
     for(const [label,alg,id] of triggers){
       const item=typeof id==='number'?sets.oll.find(it=>it.num===id):id?sets.pll.find(it=>it.name===id):null;
@@ -54,6 +60,7 @@
     for(const k of ['cmll','lse','fb','sb'])for(const it of roux[k]){
       if(C.tokens(it.alg).length>=3)add(it.alg,'Roux · '+it.title,it);
     }
+    for(const [key,match] of fixed)if(!exact.has(key))exact.set(key,match);
     return function identify(alg){
       const key=canonical(alg);
       if(exact.has(key))return exact.get(key);

@@ -1032,16 +1032,15 @@
       ['PLL H', "R2 U2 R U2 R2 U2 R2 U2 R U2 R2"],
       ['PLL H · M', "M2 U M2 U2 M2 U M2"],
       ['Lát giữa', "M E S S' E' M'"],
-      ['Xoay khối', "x y z z' y' x'"]
     ];
     const stats=window.TurnStats;
-    const N=window.MotionNotation,orientation=N.create();
+    const N=window.MotionNotation;
     let mergeMoves = true, recentTurns = [], interpreted=true;
     let events=SC.history.map(({move,ts,cubeMs})=>({move,ts,cubeMs}));
     // trạng thái luyện công thức trực tiếp
     let trRaw = TRAIN_PRESETS[0][1], trSteps = [], trIdx = 0, trFix = [], trT0 = 0, trReps = 0, trBest = null, trLast = null;
 
-    const mergeStream = () => stats.turns(interpreted?N.infer(events):SC.history,mergeMoves);
+    const mergeStream = () => stats.turns(interpreted?N.fixed(events):SC.history,mergeMoves);
 
     view.innerHTML = `
       <div class="sec-h"><div><h1>📡 Smart Cube trực tiếp</h1><p class="lead" style="margin:0">Kết nối Smart Cube qua Bluetooth để theo dõi chuyển động 3D trực tiếp, ghi lại công thức bạn vừa xoay và luyện công thức từng bước.</p></div></div>
@@ -1056,7 +1055,7 @@
           </div>
           <div class="sc-sim">
             <small>Xoay nhanh (thử nghiệm không cần Smart Cube):</small>
-            <div class="sc-sim-btns">${[...'URFDLBMESxyzrudflb'].flatMap(t=>[t,t+"'"]).map(m => `<button class="btn sm" data-mv="${m}">${m}</button>`).join('')}</div>
+            <div class="sc-sim-btns">${[...'URFDLBMESrudflb'].flatMap(t=>[t,t+"'"]).map(m => `<button class="btn sm" data-mv="${m}">${m}</button>`).join('')}</div>
           </div>
         </div>
         <div class="sc-right">
@@ -1070,7 +1069,7 @@
             <div class="sc-loghead">
               <b>📝 Ghi nhận chuyển động trực tiếp</b>
               <label class="sc-chk"><input type="checkbox" id="scmerge" checked> Gộp nước (R R → R2)</label>
-              <label class="sc-chk"><input type="checkbox" id="scnotation" checked> Nhận dạng M E S · x y z · nước rộng</label>
+              <label class="sc-chk"><input type="checkbox" id="scnotation" checked> Nhận dạng M, E, S</label>
               <button class="btn sm" id="sccopy">📋 Chép</button>
               <button class="btn sm" id="scclear">🧹 Xoá log</button>
             </div>
@@ -1082,7 +1081,7 @@
             </div>
             <div class="legend" id="combo-status">Xoay một chuỗi rồi dừng để xem tên công thức.</div>
             <div id="combo-list" aria-live="polite"></div>
-            <small class="legend">Bật con quay, căn xanh lá phía trước. Xoay cả khối khoảng 90° để ghi x, y, z. Lát giữa và nước rộng được suy ra khi mặt ngoài và con quay chuyển động cùng lúc. Bỏ chọn nhận dạng để xem tín hiệu gốc. Xoay cả khối không tính TPS.</small>
+            <small class="legend">Vàng trên · Xanh lá trước. Con quay chỉ điều khiển hình 3D. Xoay cả khối không đổi tên mặt và không được ghi vào nhật ký. Bỏ chọn nhận dạng để xem từng nước mặt ngoài.</small>
           </div>
           <div class="box sc-train">
             <div class="sc-loghead">
@@ -1151,7 +1150,7 @@
     function finishCombo(){
       clearTimeout(comboTimer);
       if(!combo.length)return;
-      const data=interpreted?N.infer(combo):combo.filter(r=>!N.rotation(r.move)).map(r=>({...r,move:r.raw||r.move}));
+      const data=interpreted?N.fixed(combo):combo.filter(r=>!N.rotation(r.move)).map(r=>({...r,move:r.raw||r.move}));
       combo=[];comboEnd.disabled=true;comboStatus.textContent='';
       if(!data.length)return;
       const alg=stats.turns(data,mergeMoves).map(r=>r.move).join(' ');
@@ -1195,7 +1194,7 @@
       trainTimer=0;
       const cutoff=performance.now()-N.sliceWindow;
       // Giữ gói gốc khi chưa đủ thời gian nhận nửa sau của M2.
-      const decoded=N.infer(pending);
+      const decoded=N.fixed(pending);
       let through=-Infinity;
       for(const r of decoded){
         if(r.ts>cutoff)break;
@@ -1203,16 +1202,13 @@
         through=Math.max(through,r.ts);
       }
       if(through>-Infinity)pending=pending.filter(r=>r.ts>through);
-      if(pending.length)trainTimer=setTimeout(flush,Math.max(5,N.infer(pending)[0].ts-cutoff+1));
+      if(pending.length)trainTimer=setTimeout(flush,Math.max(5,N.fixed(pending)[0].ts-cutoff+1));
     }
-    P.onPose=mat=>{
-      const move=orientation.pose(mat);
-      if(move)record({move,ts:performance.now()});
-    };
     function resetTrainer(keepStats) {
       clearTimeout(trainTimer);trainTimer=0;pending=[];
       try{
-        trSteps=C.parseAlg(trRaw.replace(/[’′]/g,"'")).map(m=>m.base+(m.q===2?'2':m.q<0?"'":''));
+        const alg=trRaw.replace(/[’′]/g,"'");
+        trSteps=/[xyz]/.test(alg)?window.CaseTrainer.plan(alg).flatMap(s=>s.turns):C.parseAlg(alg).map(m=>m.base+(m.q===2?'2':m.q<0?"'":''));
       }catch{trSteps=[];}
       trIdx = 0; trFix = []; halfDone = ''; trT0 = 0;
       if (!keepStats) { trReps = 0; trBest = null; trLast = null; }
@@ -1272,9 +1268,9 @@
     const off = SC.on((type, data) => {
       if (type === 'move') {
         P.liveMove(data.move, data.state);
-        if(!simulating)record({move:orientation.project(data.move),raw:data.move,ts:data.ts,cubeMs:data.cubeMs});
+        if(!simulating)record({move:data.move,raw:data.move,ts:data.ts,cubeMs:data.cubeMs});
       } else if (type === 'reset') {
-        clearCombos();events=[];orientation.reset();
+        clearCombos();events=[];
         if(!SC.status.connected)P.gyroMat=null;
         resetTrainer(true);
         P.load(C.clone(SC.state), '');
@@ -1317,14 +1313,7 @@
       simulating=true;
       try{
         for(const t of window.CaseTrainer.plan(move)[0].turns){
-          const face=[...'URFDLB'].find(f=>orientation.project(f)===t[0]);
-          SC.simulateMove(face+t.slice(1));
-        }
-        const rot=({M:"x'",E:"y'",S:'z',r:'x',l:"x'",u:'y',d:"y'",f:'z',b:"z'",x:'x',y:'y',z:'z'})[move[0]];
-        if(rot){
-          const m=N.matrix(move.endsWith("'")?C.invertToken(rot):rot);
-          P.gyroMat=orientation.rotate(m);
-          P.draw();
+          SC.simulateMove(t);
         }
         record({move,ts:performance.now(),manual:true});
       }finally{simulating=false;}
