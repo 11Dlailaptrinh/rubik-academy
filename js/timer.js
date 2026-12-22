@@ -179,17 +179,28 @@
       } else if (phase === 'hold') { setPhase('idle'); }
       else if (phase === 'ihold') setPhase('inspect');
     }
-    let solveMoves = [];
-    function start(pen) { solveMoves = []; inspPen = pen; t0 = performance.now(); setPhase('running'); cancelAnimationFrame(raf); raf = requestAnimationFrame(tick); }
+    let solveMoves = [], firstTurnStart=false;
+    const stats=root.TurnStats;
+    function moveSummary(s){
+      const n=s.turnCount??s.m.split(' ').length;
+      const speed=stats.rate(n,s.t,!!s.firstTurn);
+      return n+' nước'+(s.incomplete?' · thiếu dữ liệu':speed?' · '+speed.toFixed(2)+' TPS':'');
+    }
+    function start(pen,firstTurn=false) { solveMoves = []; firstTurnStart=firstTurn; inspPen = pen; t0 = performance.now(); setPhase('running'); cancelAnimationFrame(raf); raf = requestAnimationFrame(tick); }
     function stop(tm) { // tm: thời gian chính xác do Speed Stack / BT Timer gửi về
       const t = typeof tm === 'number' ? tm : Math.round(performance.now() - t0); cancelAnimationFrame(raf);
       const prevBest = Math.min(...list().map(val));
       const s = { t, p: inspPen, s: scr, d: Date.now(), z: db.pz };
-      if (solveMoves.length && db.pz === '3x3') s.m = solveMoves.join(' ');
+      if (solveMoves.length && db.pz === '3x3') {
+        s.m = solveMoves.map(r=>r.move).join(' ');
+        s.turnCount=stats.turns(solveMoves).length;
+        s.firstTurn=firstTurnStart;
+        s.incomplete=!!SC.status.syncWarning;
+      }
       solveMoves = [];
       db.solves.push(s); save();
       setPhase('idle'); timeEl.textContent = fmtSolve(s);
-      const tps = s.m && t > 0 ? ` · <span>${s.m.split(' ').length} nước (${(s.m.split(' ').length / (t / 1000)).toFixed(2)} TPS)</span>` : '';
+      const tps = s.m && t > 0 ? ` · <span>${moveSummary(s)}</span>` : '';
       $('#tmlast').innerHTML = (val(s) < prevBest && list().length > 1 ? '<span class="tm-pb">🎉 Kỷ lục mới!</span>' : '') + (tps ? `<span class="tm-scinfo">${tps}</span>` : '');
       sel = s; newScr(); drawStats();
     }
@@ -325,25 +336,29 @@
     }
     function updateScLive() {
       const live = $('#tmsclive'); if (!live || !scOn() || db.pz !== '3x3') return;
-      const recent = (phase === 'running' ? solveMoves : SC.history.map(x => x.move)).slice(-20);
+      const turns=stats.turns(phase==='running'?solveMoves:SC.history);
+      const recent=turns.slice(-20).map(r=>r.move);
       const badge = SC.status.solved ? '<span class="sc-badge ok">Đã giải ✓</span>' : '<span class="sc-badge">Đang xoay</span>';
-      live.innerHTML = `${badge} <b>${phase === 'running' ? solveMoves.length : SC.status.moveCount} nước</b> <code>${esc(recent.join(' ') || 'Xoay khối Smart Cube để xem trực tiếp…')}</code>`;
+      live.innerHTML = `${badge} <b>${turns.length} nước</b> <code>${esc(recent.join(' ') || 'Xoay khối Smart Cube để xem trực tiếp…')}</code>`;
     }
     function onScMove(rec) {
       if (db.pz === '3x3') {
         drawPreview();
         if (phase === 'running') {
-          solveMoves.push(rec.move);
+          solveMoves.push(rec);
           updateScLive();
-          if (db.scAuto && !smOn() && !btOn() && rec.solved) { stop(); return; }
+          if (db.scAuto && !smOn() && !btOn() && rec.solved) {
+            stop(firstTurnStart ? Math.round(stats.elapsed(solveMoves[0],rec)) : undefined);
+            return;
+          }
         } else if (db.scAuto && !smOn() && !btOn()) {
           if (phase === 'scwait') {
-            start(0);
-            solveMoves.push(rec.move);
+            start(0,true);
+            solveMoves.push(rec);
           } else if (inInsp()) {
             const e = (performance.now() - inspT0) / 1000;
-            start(e >= 17 ? -1 : e >= 15 ? 2000 : 0);
-            solveMoves.push(rec.move);
+            start(e >= 17 ? -1 : e >= 15 ? 2000 : 0,true);
+            solveMoves.push(rec);
           }
         }
         updateScLive();
@@ -430,7 +445,7 @@
       for (let i = n - 1; i >= n - show; i--) {
         const { s, idx } = items[i], a5 = aoAtVals(vals, i, 5), on = s === sel;
         rows.push(`<tr class="${on ? 'on' : ''}" data-i="${idx}"><td class="n">${i + 1}</td><td class="v ${s.p === -1 ? 'dnf' : ''}">${fmtSolve(s)}</td><td>${fmt(a5)}</td><td class="d">${fmtDate(s.d)}</td></tr>` +
-          (on ? `<tr class="tm-det"><td colspan="4"><div><code>${esc(s.s)}</code></div>${s.m ? `<div class="tm-screc"><b>Smart Cube (${s.m.split(' ').length} nước${s.t > 0 ? ' · ' + (s.m.split(' ').length / (s.t / 1000)).toFixed(2) + ' TPS' : ''}):</b> <code>${esc(s.m)}</code></div>` : ''}<div class="tm-acts">
+          (on ? `<tr class="tm-det"><td colspan="4"><div><code>${esc(s.s)}</code></div>${s.m ? `<div class="tm-screc"><b>Smart Cube (${moveSummary(s)}):</b> <code>${esc(s.m)}</code></div>` : ''}<div class="tm-acts">
             <button class="btn sm ${!s.p ? 'on' : ''}" data-pen="0">OK</button><button class="btn sm ${s.p === 2000 ? 'on' : ''}" data-pen="2000">+2</button><button class="btn sm ${s.p === -1 ? 'on' : ''}" data-pen="-1">DNF</button>
             <button class="btn sm" data-del>🗑 Xoá</button></div></td></tr>` : ''));
       }

@@ -590,7 +590,7 @@
         last=(last+1)&255;
         const move=pending.get(last);
         pending.delete(last);
-        onMove(move);
+        onMove(move.token,move.cubeMs);
       }
       if (!pending.size || timer!==null) return;
       const nearest=Math.min(...Array.from(pending.keys(),delta));
@@ -609,10 +609,10 @@
     }
     return {
       init(n){ if(last<0)last=n; },
-      push(n,move){
+      push(n,move,cubeMs){
         if(last<0)last=(n-1)&255;
         if(!delta(n)||delta(n)>=128||pending.has(n))return;
-        pending.set(n,move);
+        pending.set(n,{token:move,cubeMs});
         drain();
       },
       history(bits,offset,len){
@@ -622,7 +622,7 @@
         for(let i=0;i<(len-1)*2 && i<=start;i++){
           const pos=offset+8+4*i, code=parseInt(bits.slice(pos,pos+4),2), n=start-i;
           if(code>=12 || !delta(n) || delta(n)>=limit || pending.has(n))continue;
-          pending.set(n,'DUBFLR'[code>>1]+(code&1?"'":''));
+          pending.set(n,{token:'DUBFLR'[code>>1]+(code&1?"'":'')});
         }
         drain();
       },
@@ -632,6 +632,11 @@
         pending.clear();
       }
     };
+  }
+  function ganTime(bits,offset){
+    let ms=0;
+    for(let i=0;i<4;i++) ms+=parseInt(bits.slice(offset+i*8,offset+i*8+8),2)*256**i;
+    return ms;
   }
   function createGanV3Parser(codec, onMove, onBattery, reqHistory, onLoss) {
     const stream=ganStream(onMove,reqHistory,onLoss);
@@ -653,7 +658,7 @@
         const pow = parseInt(bits.slice(72, 74), 2);
         const axis = GAN_V34_AXIS.indexOf(parseInt(bits.slice(74, 80), 2));
         if (axis === -1 || pow>2) return;
-        stream.push(cnt,'URFDLB'.charAt(axis) + (pow===2?'2':pow === 1 ? "'" : ''));
+        stream.push(cnt,'URFDLB'.charAt(axis) + (pow===2?'2':pow === 1 ? "'" : ''),ganTime(bits,24));
       }
     }
     feed.clear=stream.clear;
@@ -679,7 +684,7 @@
           const pow = parseInt(bits.slice(off + 64, off + 66), 2);
           const axis = GAN_V34_AXIS.indexOf(parseInt(bits.slice(off + 66, off + 72), 2));
           if (axis === -1 || pow > 2) break;
-          stream.push(cnt,'URFDLB'.charAt(axis) + (pow === 2 ? '2' : pow === 1 ? "'" : ''));
+          stream.push(cnt,'URFDLB'.charAt(axis) + (pow === 2 ? '2' : pow === 1 ? "'" : ''),ganTime(bits,off+16));
         }
       }
     }
@@ -810,20 +815,20 @@
   }
   const scEmit = (type, data) => scListeners.forEach(f => { try { f(type, data, scStatus); } catch (e) { console.error(e); } });
 
-  function emitMove(move, rawMove) {
+  function emitMove(move, rawMove, cubeMs) {
     if (C) {
       try { C.applyMove(scState, C.parseMove(move)); } catch (e) { return; }
       scStatus.solved = isSolvedState(scState);
     }
     scStatus.moveCount++;
-    const rec = { move, raw: rawMove, ts: Date.now(), state: scState, solved: scStatus.solved };
+    const rec = { move, raw: rawMove, ts: performance.now(), cubeMs, state: scState, solved: scStatus.solved };
     scHistory.push(rec);
     if (scHistory.length > 500) scHistory.shift();
     scEmit('move', rec);
   }
-  function handleRawMove(rawMove) {
+  function handleRawMove(rawMove,cubeMs) {
     if (!rawMove) return;
-    emitMove(remapMove(rawMove, scStatus.orient), rawMove);
+    emitMove(remapMove(rawMove, scStatus.orient), rawMove,cubeMs);
   }
   function setBattery(pct) {
     if (typeof pct === 'number' && !isNaN(pct) && pct >= 0 && pct <= 100) {
@@ -970,7 +975,7 @@
         const onVal = e => {
           const res = decodeGoCubePacket(e.target.value);
           if (!res) return;
-          if (res.type === 'moves') res.moves.forEach(handleRawMove);
+          if (res.type === 'moves') res.moves.forEach(m=>handleRawMove(m));
           else if (res.type === 'battery') setBattery(res.battery);
         };
         await rd.startNotifications();

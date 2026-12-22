@@ -119,14 +119,14 @@
       }
       if(type!=='move'||!run||run.done||!st.connected)return;
       const mv=st.orient==='cfop'?data.move:sc.remapMove(data.raw,'cfop');
-      if(started===null)started=performance.now();
+      if(started===null)started=data;
       const wasFix=run.fix;
       run.feed(mv);
       if(!wasFix&&run.fix)errors++;
       if(preparing&&run.done){start(false);return;}
       if(!preparing&&player.index!==run.index)player.seek(run.index);
       if(run.done){
-        const time=(performance.now()-started)/1000;
+        const time=root.TurnStats.elapsed(started,data)/1000;
         previous=time.toFixed(2)+' giây';
         best=best===null?time:Math.min(best,time);
         reps++;
