@@ -28,6 +28,15 @@
     const cy = Math.cos(yaw), sy = Math.sin(yaw), cp = Math.cos(pitch), sp = Math.sin(pitch);
     return [cy, 0, sy, sp * sy, cp, -sp * cy, -cp * sy, sp, cp * cy];
   }
+  // Đi theo cung ngắn nhất, kể cả khi cảm biến đổi dấu quaternion.
+  function slerp(a,b,t){
+    const dot=a.reduce((sum,v,i)=>sum+v*b[i],0);
+    const angle=Math.acos(Math.min(1,Math.abs(dot)));
+    const sin=Math.sin(angle);
+    const u=sin<1e-5?1-t:Math.sin((1-t)*angle)/sin;
+    const v=(sin<1e-5?t:Math.sin(t*angle)/sin)*(dot<0?-1:1);
+    return a.map((x,i)=>x*u+b[i]*v);
+  }
   function gyroMatrix([w,x,y,z]){
     return [1-2*(y*y+z*z),2*(x*y-z*w),2*(x*z+y*w),
       2*(x*y+z*w),1-2*(x*x+z*z),2*(y*z-x*w),
@@ -319,7 +328,7 @@
       if (this._destroyed || !this._liveQ.length) return;
       const item = this._liveQ.shift();
       this.states = [item.from, item.to]; this.moves = [item.mv]; this.index = 0;
-      const dur = this._liveQ.length >= 2 ? 25 : this._liveQ.length === 1 ? 45 : 95;
+      const dur = this._liveQ.length >= 2 ? 38 : this._liveQ.length === 1 ? 60 : 95;
       this.anim = { i: 0, dir: 1, t: 0, t0: performance.now(), dur, live: true };
       const tick = now => {
         if (!this.anim || this._destroyed) { this._animRaf = 0; return; }
@@ -351,7 +360,7 @@
       if (this.anim) {
         const mv = this.moves[this.anim.i];
         state = this.states[this.anim.i];
-        const e = this.anim.t, ease = this.anim.live ? 1 - Math.pow(1 - e, 3) : (e < 0.5 ? 2 * e * e : 1 - Math.pow(-2 * e + 2, 2) / 2);
+        const e = this.anim.t, ease = this.anim.live ? e*e*(3-2*e) : (e < 0.5 ? 2 * e * e : 1 - Math.pow(-2 * e + 2, 2) / 2);
         const full = -mv.q * (Math.PI / 2); // chiều kim đồng hồ = góc âm quanh trục
         anim = { k: mv.k, lay: mv.lay, angle: full * (this.anim.dir > 0 ? ease : 1 - ease) };
       }
@@ -369,6 +378,8 @@
     clearGyro(){
       cancelAnimationFrame(this.gyroFrame);
       this.gyroFrame=0;
+      this.gyroSamples=[];
+      this.gyroTime=null;
       this.gyroBase=this.gyroMat=this.gyroCurrent=null;
     }
     followGyro(sample,orient){
@@ -378,34 +389,53 @@
       const relative=relativePose(this.gyroBase,sample);
       const axes=this.gyroAxes || (orient==='wca'?[1,3,-2]:[-1,-3,-2]);
       const q=[relative[0],...axes.map(n=>Math.sign(n)*relative[Math.abs(n)])];
-      if(!this.gyroCurrent)this.gyroCurrent=q;
-      this.gyroTarget=q;
+      const samples=this.gyroSamples??=[];
+      const stamp=performance.now();
+      if(samples.length && stamp-samples.at(-1).time>250)samples.length=0;
+      if(samples.at(-1)?.time===stamp)samples.pop();
+      samples.push({time:stamp,q});
+      if(samples.length>32)samples.shift();
       if(this.gyroFrame)return;
-      const tick=()=>{
+      const tick=now=>{
         this.gyroFrame=0;
         if(!this.gyroBase||this._destroyed)return;
-        const a=this.gyroCurrent,b=this.gyroTarget;
-        const dot=a.reduce((sum,v,i)=>sum+v*b[i],0);
-        const close=Math.abs(dot)>.999999;
-        const mix=close?b:a.map((v,i)=>.55*v+Math.sign(dot||1)*.45*b[i]);
-        const norm=Math.hypot(...mix);
-        this.gyroCurrent=mix.map(v=>v/norm);
+        // Chừa một mẫu ở 20 Hz để nội suy trong lúc chờ gói Bluetooth tiếp theo.
+        const time=now-52;
+        while(samples.length>1&&samples[1].time<=time)samples.shift();
+        const [a,b]=samples;
+        const target=b?slerp(a.q,b.q,Math.max(0,(time-a.time)/(b.time-a.time))):a.q;
+        const dt=this.gyroTime==null?0:Math.max(0,now-this.gyroTime);
+        this.gyroTime=now;
+        const current=this.gyroCurrent||target;
+        const close=Math.abs(current.reduce((s,v,i)=>s+v*target[i],0))>.99999999;
+        this.gyroCurrent=close?target:slerp(current,target,1-Math.exp(-dt/16));
         this.gyroMat=gyroMatrix(this.gyroCurrent);
-        this.draw();
-        if(!close)this.gyroFrame=requestAnimationFrame(tick);
+        if(!this.anim)this.draw();
+        if(b||!close)this.gyroFrame=requestAnimationFrame(tick);
       };
       this.gyroFrame=requestAnimationFrame(tick);
     }
     // chuyển động i (tiến dir=1: từ trạng thái i; lùi dir=-1: từ trạng thái i+1 về i)
-    _start(i, dir) {
+    followStep(index){
+      this.followTarget=index;
+      if(this.anim?.guided||this.index===index)return;
+      if(index<this.index||index-this.index>4)this.seek(Math.max(0,index-1));
+      this._start(this.index,1,true);
+    }
+    _start(i, dir, guided=false) {
       this._cancelAnim();
       this.anim = { i, dir, t: 0, t0: performance.now(), dur: (this.moves[i].q === 2 || this.moves[i].q === -2 ? 620 : 420) / this.speed };
+      if(guided){
+        this.anim.guided=this.anim.live=true;
+        this.anim.dur=Math.max(38,95/(this.followTarget-i));
+      }
       const tick = now => {
         if (!this.anim || this._destroyed) { this._animRaf = 0; return; }
-        this.anim.t = Math.min(1, (now - this.anim.t0) / this.anim.dur);
+        this.anim.t = Math.max(0,Math.min(1, (now - this.anim.t0) / this.anim.dur));
         if (this.anim.t >= 1) {
           this._animRaf = 0;
           this.index = dir > 0 ? i + 1 : i; this.anim = null; this.draw(); this.onChange();
+          if(guided && this.index<this.followTarget){this.followStep(this.followTarget);return;}
           if (this.playing) this._continue(); return;
         }
         this.draw(); this._animRaf = requestAnimationFrame(tick);

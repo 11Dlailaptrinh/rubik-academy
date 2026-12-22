@@ -96,6 +96,7 @@
       draw();
     }
     function stop(){
+      if(player.anim?.guided)player.seek(player.followTarget);
       armed=false;run=null;draw();
     }
     function connect(ganOnly){
@@ -124,7 +125,7 @@
       run.feed(mv);
       if(!wasFix&&run.fix)errors++;
       if(preparing&&run.done){start(false);return;}
-      if(!preparing&&player.index!==run.index)player.seek(run.index);
+      if(!preparing&&player.index!==run.index)player.followStep(run.index);
       if(run.done){
         const time=root.TurnStats.elapsed(started,data)/1000;
         previous=time.toFixed(2)+' giây';

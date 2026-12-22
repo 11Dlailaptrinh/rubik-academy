@@ -1143,7 +1143,15 @@
       if (!shown.length) {
         box.innerHTML = '<span class="sc-empty">Hãy xoay Smart Cube (hoặc bấm nút xoay thử bên trái) — từng nước đi sẽ hiện ngay tại đây.</span>';
       } else {
-        box.innerHTML = shown.map((m, i) => `<span class="mv ${i === shown.length - 1 ? 'cur' : ''}">${esc(m)}</span>`).join('');
+        if(box.firstElementChild?.classList.contains('sc-empty'))box.replaceChildren();
+        while(box.childElementCount>shown.length)box.lastElementChild.remove();
+        for(let i=0;i<shown.length;i++){
+          let node=box.children[i];
+          if(!node){node=document.createElement('span');box.appendChild(node);}
+          if(node.textContent!==shown[i])node.textContent=shown[i];
+          const cls=i===shown.length-1?'mv cur':'mv';
+          if(node.className!==cls)node.className=cls;
+        }
         box.scrollTop = box.scrollHeight;
       }
     }
@@ -1633,10 +1641,11 @@
     }
     const prev = regPlayer(new R.Player($('#svcv'), { size: 260, colorFn: s => (s.c ? COLS[s.c] : '#3a3f4b') }));
     const prevState = () => { const st = C.solved(); for (const f of SVR.FACE_ORDER) for (let i = 0; i < 9; i++) { const p = SVR.cellPos(f, Math.floor(i / 3), i % 3); st.find(s => C.eq(s.p, p) && C.eq(s.n, C.FACES[f])).c = fl[f + i] || null; } return st; };
-    function paint(bad = []) {
+    function paint(bad = [],turn) {
       net.querySelectorAll('.sv-c').forEach(b => {
         const c = fl[b.dataset.k]; b.style.background = c ? COLS[c] : ''; b.classList.toggle('empty', !c); b.classList.toggle('bad', bad.includes(b.dataset.k));
       });
+      if(turn){prev.liveMove(turn.move,turn.state);return;}
       const cnt = {}; Object.values(fl).forEach(c => { if (c) cnt[c] = (cnt[c] || 0) + 1; });
       $('#svpal').innerHTML = Object.keys(SVR.COLOR_NAME).map(c => `<button class="sv-sw ${pick === c ? 'on' : ''}" data-c="${c}" style="--c:${COLS[c]}"><i></i>${SVR.COLOR_NAME[c]}<small class="${(cnt[c] || 0) === 9 ? 'ok' : (cnt[c] || 0) > 9 ? 'over' : ''}">${cnt[c] || 0}/9</small></button>`).join('');
       prev.load(prevState(), '');
@@ -1658,11 +1667,11 @@
     function pauseLive() {
       if (live) { live = false; updateConnection(); }
     }
-    function changed(fromCube = false) {
+    function changed(fromCube = false,turn) {
       revision++;
       if (!fromCube) { pauseLive(); save(); }
       if (P) { P.destroy(); activePlayers = activePlayers.filter(p => p !== P); P = null; }
-      paint(); $('#sverr').innerHTML = ''; $('#svres').innerHTML = ''; steps = null;
+      paint([],turn); $('#sverr').innerHTML = ''; $('#svres').innerHTML = ''; steps = null;
     }
     // WCA và CFOP khác nhau một phép xoay z2. Phép đổi này dùng được cả hai chiều.
     function convertOrientation(state) {
@@ -1670,14 +1679,15 @@
       const flip = ([x,y,z]) => [-x,-y,z];
       return state.map(s => ({p:flip(s.p), n:flip(s.n), home:flip(s.home), c:sc.remapMove(s.c,'cfop')}));
     }
-    function syncCube(type) {
+    function syncCube(type,rec) {
       const fresh = status.connected && !connected;
       connected = status.connected;
       if (!connected) live = false;
       if (fresh) live = true;
       if (live && (fresh || type === 'move' || type === 'reset')) {
-        fl = SVR.toFacelets(convertOrientation(sc.state));
-        changed(true);
+        const state=convertOrientation(sc.state);
+        fl = SVR.toFacelets(state);
+        changed(true,type==='move'&&!fresh?{state,move:status.orient==='wca'?sc.remapMove(rec.raw,'cfop'):rec.move}:null);
       }
       updateConnection();
     }
