@@ -46,8 +46,11 @@
   function measure(records,start,firstTurn){
     const {ms,clock,estimated}=timeline(records);
     const offset=firstTurn?0:Math.max(0,Math.round(records[0].ts-start));
-    const timed=records.map(({move,solved},i)=>({move,solved,at:ms[i]+offset}));
-    const counted=turns(timed,true,ms);
+    const timed=records.map(({move,solved},i)=>({move,solved,at:ms[i]+offset,ts:ms[i],index:i}));
+    const notation=typeof module!=='undefined'?require('./motion-notation'):root.MotionNotation;
+    // Keep sensor indexes for replay. A slice can span several face packets.
+    const grouped=ms.at(-1)>0&&!estimated?notation.fixed(timed):timed;
+    const counted=turns(grouped,true,grouped.map(r=>r.ts));
     return {counted,clock,estimated,span:ms.at(-1),end:timed.at(-1).at};
   }
   function rate(n,ms,fromFirst=true){
@@ -71,7 +74,16 @@
   function analyze(records,total,start,firstTurn,measurement){
     if(!records.length||!records.at(-1).solved||!Number.isFinite(total)||total<0)return null;
     const C=typeof module!=='undefined'?require('./cube'):root.Cube;
-    const moves=(measurement||measure(records,start,firstTurn)).counted,state=C.solved(),n=moves.length;
+    const counted=(measurement||measure(records,start,firstTurn)).counted,state=C.solved();
+    const moves=[];
+    for(const [i,r] of counted.entries()){
+      // A double turn may finish one insertion and start another.
+      // Keep the intermediate state without charging the move twice.
+      if(r.first&&r.move.endsWith('2')&&/^[URFDLB]/.test(r.move))
+        moves.push({...r.first,number:i+1,midpoint:true});
+      moves.push({...r,number:i+1});
+    }
+    const n=moves.length;
     const cross=state.filter(s=>s.home[1]===-1&&Math.abs(s.home[0])+Math.abs(s.home[2])===1);
     const top=state.filter(s=>s.c==='U');
     const slots=['FR','FL','BR','BL'].map(name=>{
@@ -84,21 +96,33 @@
     for(let i=n;i>=0;i--){
       masks[i]=slots.reduce((mask,slot,j)=>slot.stickers.every(correct)?mask|(1<<j):mask,0);
       levels[i]=!cross.every(correct)?0:masks[i]!==15?1:!top.every(s=>C.eq(s.n,C.FACES.U))?2:3;
-      if(i)C.applyAlg(state,C.invertToken(moves[i-1].move));
+      if(i){
+        const previous=i>1?moves[i-2].index:-1;
+        for(let j=moves[i-1].index;j>previous;j--)
+          C.applyAlg(state,C.invertToken(records[j].move));
+      }
     }
     const times=[0];
     for(const [i,r] of moves.entries()){
       const time=r.at;
       times.push(i===n-1?total:Math.max(times[i],Math.min(total,Math.round(time))));
     }
-    const segment=(a,b)=>({ms:times[b]-times[a],count:b-a});
+    const number=i=>i?moves[i-1].number:0;
+    const shared=new Map();
+    const segment=(a,b)=>{
+      const last=moves[b-1];
+      if(last?.midpoint)shared.set(last.number-1,last.at);
+      return {ms:times[b]-times[a],count:number(b)-number(a)};
+    };
+    const boundaries=[0];
     let index=0;
     const phases=[1,2,3,4].map(level=>{
       const prev=index;
       while(index<n&&levels[index]<level)index++;
+      boundaries.push(index);
       return segment(prev,index);
     });
-    const begin=phases[0].count,end=begin+phases[1].count;
+    const [,begin,end]=boundaries;
     // Ignore temporary displacement during an insertion. At cross-restored
     // checkpoints, a slot must stay solved through the end of F2L.
     const finished=slots.map(({name},j)=>{
@@ -115,7 +139,7 @@
       previous=at;
       return pair;
     });
-    return {splits:phases,pairs};
+    return {splits:phases,pairs,...(shared.size?{shared:[...shared]}:{})};
   }
   function splits(...args){return analyze(...args)?.splits??null;}
   const api={measure,timeline,doubleMs,analyze,splits,elapsed,turns,rate,live};

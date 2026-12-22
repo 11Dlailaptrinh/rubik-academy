@@ -154,7 +154,7 @@
     for(let i=0;i<faces.length;i++){
       const a=faces[i],b=faces[i+1];
       const pair=doubleSlice(faces,i);
-      if(pair){out.push({move:pair.move,ts:pair.ts});i=pair.end;continue;}
+      if(pair){out.push({...faces[pair.end],move:pair.move,ts:pair.ts,first:faces[i]});i=pair.end;continue;}
       if(b&&!a.manual&&!b.manual&&b.ts-a.ts<=180){
         const dt=Number.isFinite(a.cubeMs)&&Number.isFinite(b.cubeMs)
           ?Math.abs((b.cubeMs-a.cubeMs)|0):b.ts-a.ts;
@@ -165,7 +165,7 @@
             const second=first===a?b:a;
             const q=C.parseMove(first.move).q,v=C.parseMove(second.move).q;
             if(q===-v||q===2&&v===2){
-              out.push({...b,move:'MES'[k]+suffix(q)});i++;continue;
+              out.push({...b,move:'MES'[k]+suffix(q),first:a});i++;continue;
             }
           }
         }

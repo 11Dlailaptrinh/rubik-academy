@@ -197,7 +197,7 @@
     }
     function moveSummary(s){
       const n=s.turnCount??s.m.split(' ').length;
-      const speed=stats.rate(n,s.t,false);
+      const speed=stats.rate(n,s.before||s.after?s.span:s.t,false);
       return n+' nước'+(s.incomplete?' · thiếu dữ liệu':speed?' · '+speed.toFixed(2)+' TPS':'');
     }
     function start(pen,firstTurn=false,stamp=performance.now()) { interrupted=!!SC?.status.syncWarning; $('#cfop-report').replaceChildren(); solveMoves = []; firstTurnStart=firstTurn; inspPen = pen; t0 = stamp; setPhase('running'); cancelAnimationFrame(raf); raf = requestAnimationFrame(tick); }
@@ -220,12 +220,28 @@
         s.estimated=estimated;
         s.span=span;
         s.at=counted.map(r=>r.at);
-        s.doubles=counted.flatMap((r,i)=>r.first?[[i,r.at-r.first.at]]:[]);
+        s.doubles=counted.flatMap((r,i)=>r.first&&/^[URFDLB]2$/.test(r.move)?[[i,r.at-r.first.at]]:[]);
+        s.raw=solveMoves.map(r=>r.move).join(' ');
+        s.host=solveMoves.map(r=>Math.round(r.ts-solveMoves[0].ts));
+        if(solveMoves.some(r=>Number.isFinite(r.cubeMs)))s.device=solveMoves.map(r=>r.cubeMs??null);
+        s.ends=counted.map(r=>r.index);
         s.m=counted.map(r=>r.move).join(' ');
         s.turnCount=counted.length;
         s.firstTurn=firstTurnStart;
         s.incomplete=interrupted||!!SC.status.syncWarning;
-        if(!s.incomplete)Object.assign(s,stats.analyze(solveMoves,t,t0,firstTurnStart,measure));
+        if(!s.incomplete){
+          // Separate time outside the sensor interval from the four CFOP steps.
+          const before=Math.max(0,measure.end-span);
+          if(measure.end<=t&&span>0){
+            s.before=before;s.after=t-measure.end;
+            const relative={...measure,counted:counted.map(r=>({...r,at:r.at-before,
+              first:r.first?{...r.first,at:r.first.at-before}:undefined}))};
+            Object.assign(s,stats.analyze(solveMoves,span,0,true,relative));
+          }else{
+            s.estimated=true;
+            Object.assign(s,stats.analyze(solveMoves,t,t0,firstTurnStart,measure));
+          }
+        }
       }
       if(measure)finishedMoves=measure.counted;
       solveMoves = [];
@@ -484,9 +500,12 @@
         return ((Math.floor(cumulative/10)-previous)/100).toFixed(2);
       });
       const tokens=s.m.split(' ');
+      const shared=new Map(s.shared||[]);
+      const overhead=s.before||s.after?`<p class="timing-note">Đồng hồ ${(s.t/1000).toFixed(3)} s · Chờ nước đầu ${(s.before/1000).toFixed(3)} s · Sau nước cuối ${(s.after/1000).toFixed(3)} s</p>`:'';
+      const duration=overhead?s.span:s.t;
       let offset=0;
       const sequence=count=>{
-        const text=tokens.slice(offset,offset+count).join(' ');
+        const text=tokens.slice(offset,offset+count).map((m,i)=>m+(shared.has(offset+i)?'*':'')).join(' ');
         offset+=count;
         return esc(text);
       };
@@ -504,17 +523,30 @@
           ${count?`<code>${moves}</code>`:`<small>${note}</small>`}</div>`;
       }).join('');
       const doubles=new Map(s.doubles||[]);
+      const raw=s.raw?.split(' ')||[];
       const audit=s.at?.length===tokens.length?`<details class="phase-moves"><summary>Mốc thời gian · ${s.clock==='cube'?'đồng hồ khối':'đồng hồ máy'}${s.estimated?' · có mốc ước tính':''}</summary>
         <small>Từ tín hiệu đầu đến cuối ${(s.span/1000).toFixed(3)} s. ${s.firstTurn?'Tính từ tín hiệu xoay đầu tiên.':'Lượt giải tính từ khi bật đồng hồ.'}</small>
         <p>Hai lần xoay cùng mặt, cùng chiều cách nhau tối đa ${stats.doubleMs} ms tính là một nước kép. Số ms cạnh nước kép là khoảng cách giữa hai tín hiệu.</p>
+        ${raw.length?`<details class="raw-sensor"><summary>${raw.length} tín hiệu gốc · ${tokens.length} nước</summary><code>${esc(s.raw)}</code><button class="btn sm" id="download-signals">Tải dữ liệu lượt này</button></details>`:''}
         <table class="turn-audit"><thead><tr><th>STT</th><th>Nước</th><th>Mốc (s)</th><th>Khoảng (s)</th></tr></thead><tbody>${tokens.map((m,i)=>`<tr><td>${i+1}</td><td>${esc(m)}${doubles.has(i)?`<small> · ${Number(doubles.get(i))} ms</small>`:''}</td><td>${(s.at[i]/1000).toFixed(3)}</td><td>${((s.at[i]-(s.at[i-1]||0))/1000).toFixed(3)}</td></tr>`).join('')}</tbody></table></details>`:'';
-      box.innerHTML=`<div class="split-title"><b>Phân tích CFOP</b><span>${(Math.floor(s.t/10)/100).toFixed(2)} s · ${Number(s.turnCount)} nước</span></div>
+      box.innerHTML=`<div class="split-title"><b>Phân tích CFOP</b><span>${(Math.floor(duration/10)/100).toFixed(2)} s · ${Number(s.turnCount)} nước · ${stats.rate(s.turnCount,duration,false).toFixed(2)} TPS</span></div>
+        ${overhead}
+        ${s.estimated?'<small>Có mốc thời gian ước tính do dữ liệu cảm biến thiếu hoặc đến cùng lúc.</small>':''}
         <div class="split-bar">${s.splits.map(({ms})=>`<i style="flex:${Number(ms)}"></i>`).join('')}</div>
         <div class="split-grid">${s.splits.map(({count,ms},i)=>`<div><b>${names[i]}</b><strong>${times[i]} s</strong><small>${Number(count)} nước</small></div>`).join('')}</div>
         <div class="pair-list"><div class="split-title"><b>4 cặp F2L</b><span>${Number(s.splits[1].count)} nước</span></div>${pairRows}</div>
+        ${shared.size?`<p class="timing-note">* Nước kép nối hai phần, tính một nước ở phần trước. Chia thời gian tại nửa đầu · ${Array.from(shared,([i,t])=>esc(tokens[i])+' ở '+(t/1000).toFixed(3)+' s').join(' · ')}</p>`:''}
         <details class="phase-moves"><summary>Xem nước xoay từng chặng</summary>${phaseMoves.map((moves,i)=>`<div><b>${names[i]}</b><code>${moves||'—'}</code></div>`).join('')}</details>
         ${audit}
         <small>Cross trắng · U2 tính 1 nước · Thời gian chưa cộng phạt${s.legacy?' · Lượt cũ chỉ lưu thời gian từng chặng.':''}</small>`;
+      const download=box.querySelector('#download-signals');
+      if(download)download.onclick=()=>{
+        const {raw,host,device,ends,at,clock,estimated,span,m,t,turnCount,splits,pairs,shared,firstTurn,before,after}=s;
+        const url=URL.createObjectURL(new Blob([JSON.stringify({raw,host,device,ends,at,clock,estimated,span,m,t,turnCount,splits,pairs,shared,firstTurn,before,after},null,2)],{type:'application/json'}));
+        const link=document.createElement('a');
+        link.href=url;link.download='rubik-cfop-'+s.d+'.json';link.click();
+        setTimeout(()=>URL.revokeObjectURL(url),1000);
+      };
     }
     function drawHist(items, vals) {
       if (!items) { items = listWithIdx(); vals = items.map(x => val(x.s)); }
