@@ -8,13 +8,13 @@
     }
     return host;
   }
-  // Hai lần 90° cùng chiều, gần nhau mới được ghép. R R' là hai lần xoay.
+  // Hai lần 90° liên tiếp cùng chiều tính một nước kép, kể cả khi dừng giữa hai lần.
   function turns(records,merge=true){
     if(!merge)return records;
     const out=[];
     for(const rec of records){
       const prev=out.at(-1);
-      if(prev && prev.move===rec.move && !rec.move.endsWith('2') && elapsed(prev,rec)<=250)
+      if(prev && prev.move===rec.move && !rec.move.endsWith('2'))
         out[out.length-1]={...rec,move:rec.move[0]+'2'};
       else out.push(rec);
     }
@@ -38,31 +38,57 @@
     return rate(list.length-i,span)*Math.min(1,averageGap/Math.max(1,idle));
   }
   // Rebuild from the solved endpoint. BLE records share a mutable state object.
-  function splits(records,total,start,firstTurn){
+  function analyze(records,total,start,firstTurn){
     if(!records.length||!records.at(-1).solved||!Number.isFinite(total)||total<0)return null;
     const C=typeof module!=='undefined'?require('./cube'):root.Cube;
     const moves=turns(records),state=C.solved(),n=moves.length;
     const cross=state.filter(s=>s.home[1]===-1&&Math.abs(s.home[0])+Math.abs(s.home[2])===1);
-    const layers=state.filter(s=>s.home[1]<=0),top=state.filter(s=>s.c==='U');
-    const correct=s=>C.eq(s.n,C.FACES[s.c]);
-    const levels=[];
+    const top=state.filter(s=>s.c==='U');
+    const slots=['FR','FL','BR','BL'].map(name=>{
+      const x=C.FACES[name[1]][0],z=C.FACES[name[0]][2];
+      const stickers=state.filter(({home:[a,b,c]})=>a===x&&b<=0&&c===z);
+      return {name,stickers};
+    });
+    const correct=s=>C.eq(s.n,C.FACES[s.c])&&C.eq(s.p,s.home);
+    const levels=[],masks=[];
     for(let i=n;i>=0;i--){
-      levels[i]=!cross.every(correct)?0:!layers.every(correct)?1:!top.every(correct)?2:3;
+      masks[i]=slots.reduce((mask,slot,j)=>slot.stickers.every(correct)?mask|(1<<j):mask,0);
+      levels[i]=!cross.every(correct)?0:masks[i]!==15?1:!top.every(s=>C.eq(s.n,C.FACES.U))?2:3;
       if(i)C.applyAlg(state,C.invertToken(moves[i-1].move));
     }
-    let index=0,elapsedMs=0;
-    return [1,2,3,4].map(level=>{
-      const prev=index,from=elapsedMs;
+    const times=[0];
+    for(const [i,r] of moves.entries()){
+      const time=firstTurn?elapsed(records[0],r):r.ts-start;
+      times.push(i===n-1?total:Math.max(times[i],Math.min(total,Math.round(time))));
+    }
+    const segment=(a,b)=>({ms:times[b]-times[a],count:b-a});
+    let index=0;
+    const phases=[1,2,3,4].map(level=>{
+      const prev=index;
       while(index<n&&levels[index]<level)index++;
-      if(index===n)elapsedMs=total;
-      else if(index){
-        const time=firstTurn?elapsed(records[0],moves[index-1]):moves[index-1].ts-start;
-        elapsedMs=Math.max(from,Math.min(total,Math.round(time)));
-      }
-      return {ms:elapsedMs-from,count:index-prev};
+      return segment(prev,index);
     });
+    const begin=phases[0].count,end=begin+phases[1].count;
+    // Ignore temporary displacement during an insertion. At cross-restored
+    // checkpoints, a slot must stay solved through the end of F2L.
+    const finished=slots.map(({name},j)=>{
+      let at=begin;
+      for(let i=begin;i<end;i++){
+        if(levels[i]&&!(masks[i]&(1<<j)))at=i+1;
+      }
+      while(at<end&&!levels[at])at++;
+      return {name,at};
+    }).sort((a,b)=>a.at-b.at);
+    let previous=begin;
+    const pairs=finished.map(({name,at})=>{
+      const pair={slot:name,...segment(previous,at)};
+      previous=at;
+      return pair;
+    });
+    return {splits:phases,pairs};
   }
-  const api={splits,elapsed,turns,rate,live};
+  function splits(...args){return analyze(...args)?.splits??null;}
+  const api={analyze,splits,elapsed,turns,rate,live};
   if(typeof module!=='undefined')module.exports=api;else root.TurnStats=api;
 })(typeof window!=='undefined'?window:globalThis);
 

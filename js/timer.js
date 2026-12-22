@@ -177,6 +177,24 @@
     }
     let solveMoves = [], firstTurnStart=false, interrupted=false;
     const stats=root.TurnStats;
+    // Older solves have move strings and stage times but no timestamps per turn.
+    // Rebuild counts without changing the original history or inventing pair times.
+    const restored=new WeakMap();
+    function analysis(s){
+      if(!s?.m||s.pairs||!s.splits?.length||s.incomplete)return s;
+      if(restored.has(s))return restored.get(s);
+      const raw=s.m.trim().split(/ +/);
+      if(!raw.every(m=>/^[URFDLB]['2]?$/.test(m)))return s;
+      const records=raw.map((move,i)=>({move,ts:0,solved:i===raw.length-1}));
+      const result=stats.analyze(records,0,0,false);
+      if(!result)return s;
+      const moves=stats.turns(records);
+      const restoredSolve={...s,m:moves.map(r=>r.move).join(' '),turnCount:moves.length,
+        splits:result.splits.map((x,i)=>({...x,ms:s.splits[i].ms})),
+        pairs:result.pairs.map(x=>({...x,ms:x.count?null:0})),legacy:true};
+      restored.set(s,restoredSolve);
+      return restoredSolve;
+    }
     function moveSummary(s){
       const n=s.turnCount??s.m.split(' ').length;
       const speed=stats.rate(n,s.t,!!s.firstTurn);
@@ -188,11 +206,12 @@
       const prevBest = Math.min(...list().map(val));
       const s = { t, p: inspPen, s: scr, d: Date.now(), z: db.pz };
       if (solveMoves.length && db.pz === '3x3') {
-        s.m = solveMoves.map(r=>r.move).join(' ');
-        s.turnCount=stats.turns(solveMoves).length;
+        const counted=stats.turns(solveMoves);
+        s.m=counted.map(r=>r.move).join(' ');
+        s.turnCount=counted.length;
         s.firstTurn=firstTurnStart;
         s.incomplete=interrupted||!!SC.status.syncWarning;
-        if(!s.incomplete)s.splits=stats.splits(solveMoves,t,t0,firstTurnStart);
+        if(!s.incomplete)Object.assign(s,stats.analyze(solveMoves,t,t0,firstTurnStart));
       }
       solveMoves = [];
       db.solves.push(s); save();
@@ -438,7 +457,8 @@
         <div class="tm-sum"><span>Số lượt: <b>${n}</b>${n - validCnt ? ` (${n - validCnt} DNF)` : ''}</span><span>Trung bình: <b>${fmt(validCnt ? validSum / validCnt : null)}</b></span></div>`;
       drawHist(items, vals);
     }
-    function report(s){
+    function report(source){
+      const s=analysis(source);
       const box=$('#cfop-report');
       box.replaceChildren();
       if(!s)return;
@@ -453,10 +473,32 @@
         cumulative+=Number(ms);
         return ((Math.floor(cumulative/10)-previous)/100).toFixed(2);
       });
+      const tokens=s.m.split(' ');
+      let offset=0;
+      const sequence=count=>{
+        const text=tokens.slice(offset,offset+count).join(' ');
+        offset+=count;
+        return esc(text);
+      };
+      const phaseMoves=s.splits.map(p=>sequence(p.count));
+      offset=s.splits[0].count;
+      const positions={FR:'Trước phải',FL:'Trước trái',BR:'Sau phải',BL:'Sau trái'};
+      let pairTime=s.splits[0].ms;
+      const pairRows=(s.pairs||[]).map(({slot,count,ms},i)=>{
+        const moves=sequence(count);
+        const note=offset===s.splits[0].count?'Đã xong khi hoàn thành Cross':'Xong cùng cặp trước';
+        const before=Math.floor(pairTime/10);
+        pairTime+=Number(ms);
+        const seconds=ms==null?'—':((Math.floor(pairTime/10)-before)/100).toFixed(2)+' s';
+        return `<div class="pair-row"><b>Cặp ${i+1} <span>${esc(slot)} · ${positions[slot]}</span></b><strong>${Number(count)} nước</strong><span>${seconds}</span>
+          ${count?`<code>${moves}</code>`:`<small>${note}</small>`}</div>`;
+      }).join('');
       box.innerHTML=`<div class="split-title"><b>Phân tích CFOP</b><span>${(Math.floor(s.t/10)/100).toFixed(2)} s · ${Number(s.turnCount)} nước</span></div>
         <div class="split-bar">${s.splits.map(({ms})=>`<i style="flex:${Number(ms)}"></i>`).join('')}</div>
         <div class="split-grid">${s.splits.map(({count,ms},i)=>`<div><b>${names[i]}</b><strong>${times[i]} s</strong><small>${Number(count)} nước</small></div>`).join('')}</div>
-        <small>Cross trắng · Nước kép tính một nước · Thời gian chưa cộng phạt</small>`;
+        <div class="pair-list"><div class="split-title"><b>4 cặp F2L</b><span>${Number(s.splits[1].count)} nước</span></div>${pairRows}</div>
+        <details class="phase-moves"><summary>Xem nước xoay từng chặng</summary>${phaseMoves.map((moves,i)=>`<div><b>${names[i]}</b><code>${moves||'—'}</code></div>`).join('')}</details>
+        <small>Cross trắng · U2 tính 1 nước · Thời gian chưa cộng phạt${s.legacy?' · Lượt cũ chỉ lưu thời gian từng chặng.':''}</small>`;
     }
     function drawHist(items, vals) {
       if (!items) { items = listWithIdx(); vals = items.map(x => val(x.s)); }
@@ -467,7 +509,7 @@
       for (let i = n - 1; i >= n - show; i--) {
         const { s, idx } = items[i], a5 = aoAtVals(vals, i, 5), on = s === sel;
         rows.push(`<tr class="${on ? 'on' : ''}" data-i="${idx}"><td class="n">${i + 1}</td><td class="v ${s.p === -1 ? 'dnf' : ''}">${fmtSolve(s)}</td><td>${fmt(a5)}</td><td class="d">${fmtDate(s.d)}</td></tr>` +
-          (on ? `<tr class="tm-det"><td colspan="4"><div><code>${esc(s.s)}</code></div>${s.m ? `<div class="tm-screc"><b>Smart Cube (${moveSummary(s)}):</b> <code>${esc(s.m)}</code></div>` : ''}<div class="tm-acts">
+          (on ? `<tr class="tm-det"><td colspan="4"><div><code>${esc(s.s)}</code></div>${s.m ? `<div class="tm-screc"><b>Smart Cube (${moveSummary(analysis(s))}):</b> <code>${esc(analysis(s).m)}</code></div>` : ''}<div class="tm-acts">
             <button class="btn sm ${!s.p ? 'on' : ''}" data-pen="0">OK</button><button class="btn sm ${s.p === 2000 ? 'on' : ''}" data-pen="2000">+2</button><button class="btn sm ${s.p === -1 ? 'on' : ''}" data-pen="-1">DNF</button>
             <button class="btn sm" data-del>🗑 Xoá</button></div></td></tr>` : ''));
       }
@@ -484,8 +526,8 @@
       };
     }
     function exportCSV() {
-      const L = list(), lines = ['STT,Thời gian (giây),Phạt,Kết quả,Ngày giờ,Xáo trộn,Cross (s),Cross (nước),F2L (s),F2L (nước),OLL (s),OLL (nước),PLL (s),PLL (nước)'];
-      L.forEach((s, i) => lines.push([i + 1, (s.t / 1000).toFixed(2), s.p === -1 ? 'DNF' : s.p ? '+2' : '', fmtSolve(s), fmtDate(s.d), '"' + s.s + '"',...(s.splits?s.splits.flatMap(x=>[(x.ms/1000).toFixed(3),x.count]):Array(8).fill(''))].join(',')));
+      const L = list(), lines = ['STT,Thời gian (giây),Phạt,Kết quả,Ngày giờ,Xáo trộn,Cross (s),Cross (nước),F2L (s),F2L (nước),OLL (s),OLL (nước),PLL (s),PLL (nước)'+[1,2,3,4].map(i=>`,Cặp ${i},Cặp ${i} (nước),Cặp ${i} (s)`).join('')];
+      L.map(analysis).forEach((s, i) => lines.push([i + 1, (s.t / 1000).toFixed(2), s.p === -1 ? 'DNF' : s.p ? '+2' : '', fmtSolve(s), fmtDate(s.d), '"' + s.s + '"',...(s.splits?s.splits.flatMap(x=>[(x.ms/1000).toFixed(3),x.count]):Array(8).fill('')),...(s.pairs?s.pairs.flatMap(p=>[p.slot,p.count,p.ms==null?'':(p.ms/1000).toFixed(3)]):Array(12).fill(''))].join(',')));
       const a = document.createElement('a');
       const url = URL.createObjectURL(new Blob(['\ufeff' + lines.join('\n')], { type: 'text/csv;charset=utf-8' }));
       a.href = url; a.download = 'rubik-thanh-tich-' + db.pz + '.csv'; document.body.appendChild(a); a.click(); a.remove();
