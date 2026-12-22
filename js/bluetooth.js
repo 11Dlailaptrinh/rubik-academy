@@ -866,6 +866,7 @@
   }
 
   async function scDisconnect(keepError) {
+    smartCubeApi.gyroReference=null;
     ganFeed?.clear?.();
     ganFeed=null;
     scStatus.syncWarning='';

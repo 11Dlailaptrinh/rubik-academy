@@ -919,6 +919,22 @@
     const guide=el('<div><div class="ctrls"><button class="btn sm">Hiệu chỉnh hướng</button><button class="btn sm">Dùng mặc định</button></div><p role="status"></p><button class="btn sm pri">Ghi nhận tư thế</button></div>');
     panel.append(guide);
     const [begin,restore,capture]=guide.querySelectorAll('button'), note=guide.querySelector('p');
+    const corner=el('<button class="btn sm" title="Giữ khối như hình màu rồi bấm để đặt mốc">Căn theo góc · 🟨 trên · 🟦 trái · 🟥 phải</button>');
+    guide.prepend(corner);
+    let applied=null;
+    function anchor(q,yaw=0,pitch=0,frame=mode){
+      applied=sc.gyroReference={sample:q.slice(),yaw,pitch,mode:frame};
+      P.setGyroReference(applied,mode);
+    }
+    corner.onclick=()=>{
+      step=-1;
+      if(!sample||performance.now()-last>2000){
+        promptPose('Chưa có tín hiệu mới. Nghiêng nhẹ khối rồi bấm lại.');
+        return;
+      }
+      anchor(sample,135,Math.atan(1/Math.sqrt(2))*180/Math.PI,'cfop');
+      promptPose('Đã căn theo góc vàng trên, xanh dương trái, đỏ phải.');
+    };
     const key=()=>JSON.stringify(['gyro-v1',sc.status.name,sc.status.protocol,mode]);
     let sample=null,home=null,axes=[],step=-1;
     function readAxes(){
@@ -959,7 +975,7 @@
       P.gyroAxes=[-axes[1],axes[0],-axes[2]];
       let saved=true;
       try{localStorage.setItem(key(),JSON.stringify(P.gyroAxes));}catch{saved=false;}
-      P.clearGyro();P.setView(0,0);P.followGyro(home,mode);P.followGyro(sample,mode);
+      anchor(home);P.followGyro(sample,mode);
       step=-1;promptPose((saved?'Đã lưu. ':'Đã áp dụng cho phiên này. ')+'Đưa khối về tư thế đầu để kiểm tra.');
     };
     readAxes();promptPose();
@@ -972,18 +988,26 @@
       btn.disabled=!toggle.checked;
       guide.hidden=!toggle.checked;
     }
-    function reset(){
+    function reset(rebase=false){
+      if(rebase)sc.gyroReference=null;
+      applied=null;
       since=performance.now();last=0;
       sample=null;step=-1;promptPose();
       P.clearGyro();P.resetView();status();
     }
-    toggle.onchange=btn.onclick=reset;
+    toggle.onchange=()=>reset();
+    btn.textContent='Căn xanh lá phía trước';
+    btn.onclick=()=>reset(true);
     const off=sc.onGyro(q=>{
       if(!connected||!toggle.checked)return;
       const stale=performance.now()-last>2000;
       last=performance.now();
       sample=q;
-      if(!P.gyroBase)P.setView(0,0);
+      if(!sc.gyroReference)anchor(q);
+      else if(!P.gyroBase||applied!==sc.gyroReference){
+        applied=sc.gyroReference;
+        P.setGyroReference(applied,mode);
+      }
       P.followGyro(q,mode);
       if(stale)status();
     });
@@ -993,7 +1017,7 @@
     });
     status();
     const timer=setInterval(status,750);
-    return {reset,destroy(){off();offStatus();clearInterval(timer);}};
+    return {reset:()=>reset(true),destroy(){off();offStatus();clearInterval(timer);}};
   }
   function renderSmart() {
     const SC = window.SmartCube;

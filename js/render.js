@@ -357,6 +357,15 @@
       }
       drawCube(ctx, state, { cx: S / 2, cy: S / 2, scale: S * 0.172 * this.zoom, persp: 9, mat: this.gyroMat ? matMul(this.mat,this.gyroMat) : this.mat, colorFn: this.colorFn, anim, N: this.N });
     }
+    setGyroReference(ref,mode){
+      this.clearGyro();
+      this.stopInertia();
+      this.gyroBase=ref.sample.slice();
+      this.mat=matFromYP(ref.yaw*D2R,ref.pitch*D2R);
+      // The two colour conventions differ by half a turn around the green axis.
+      if(ref.mode!==mode)this.mat=matMul(this.mat,[-1,0,0,0,-1,0,0,0,1]);
+      this.draw();
+    }
     clearGyro(){
       cancelAnimationFrame(this.gyroFrame);
       this.gyroFrame=0;
