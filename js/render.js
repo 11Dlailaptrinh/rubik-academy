@@ -28,6 +28,11 @@
     const cy = Math.cos(yaw), sy = Math.sin(yaw), cp = Math.cos(pitch), sp = Math.sin(pitch);
     return [cy, 0, sy, sp * sy, cp, -sp * cy, -cp * sy, sp, cp * cy];
   }
+  function gyroMatrix([w,x,y,z]){
+    return [1-2*(y*y+z*z),2*(x*y-z*w),2*(x*z+y*w),
+      2*(x*y+z*w),1-2*(x*x+z*z),2*(y*z-x*w),
+      2*(x*z-y*w),2*(y*z+x*w),1-2*(x*x+y*y)];
+  }
   const matMul = (A, B) => {
     const r = new Array(9);
     for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) r[i * 3 + j] = A[i * 3] * B[j] + A[i * 3 + 1] * B[3 + j] + A[i * 3 + 2] * B[6 + j];
@@ -339,7 +344,37 @@
         const full = -mv.q * (Math.PI / 2); // chiều kim đồng hồ = góc âm quanh trục
         anim = { k: mv.k, lay: mv.lay, angle: full * (this.anim.dir > 0 ? ease : 1 - ease) };
       }
-      drawCube(ctx, state, { cx: S / 2, cy: S / 2, scale: S * 0.172 * this.zoom, persp: 9, mat: this.mat, colorFn: this.colorFn, anim, N: this.N });
+      drawCube(ctx, state, { cx: S / 2, cy: S / 2, scale: S * 0.172 * this.zoom, persp: 9, mat: this.gyroMat ? matMul(this.mat,this.gyroMat) : this.mat, colorFn: this.colorFn, anim, N: this.N });
+    }
+    clearGyro(){
+      cancelAnimationFrame(this.gyroFrame);
+      this.gyroFrame=0;
+      this.gyroBase=this.gyroMat=this.gyroCurrent=null;
+    }
+    followGyro([w,x,y,z],orient){
+      if(this._destroyed)return;
+      // GAN: đỏ, xanh dương, trắng. WCA: đỏ, trắng, xanh lá.
+      const q=orient==='wca'?[w,x,z,-y]:[w,-x,-z,-y];
+      if(!this.gyroBase){
+        this.gyroBase=gyroMatrix([q[0],-q[1],-q[2],-q[3]]);
+        this.gyroCurrent=q;
+      }
+      this.gyroTarget=q;
+      if(this.gyroFrame)return;
+      const tick=()=>{
+        this.gyroFrame=0;
+        if(!this.gyroBase||this._destroyed)return;
+        const a=this.gyroCurrent,b=this.gyroTarget;
+        const dot=a.reduce((sum,v,i)=>sum+v*b[i],0);
+        const close=Math.abs(dot)>.999999;
+        const mix=close?b:a.map((v,i)=>.55*v+Math.sign(dot||1)*.45*b[i]);
+        const norm=Math.hypot(...mix);
+        this.gyroCurrent=mix.map(v=>v/norm);
+        this.gyroMat=matMul(this.gyroBase,gyroMatrix(this.gyroCurrent));
+        this.draw();
+        if(!close)this.gyroFrame=requestAnimationFrame(tick);
+      };
+      this.gyroFrame=requestAnimationFrame(tick);
     }
     // chuyển động i (tiến dir=1: từ trạng thái i; lùi dir=-1: từ trạng thái i+1 về i)
     _start(i, dir) {
@@ -380,6 +415,7 @@
     resetView() { this.zoom = 1; this.setView(this.defYaw, this.defPitch); }
     stopInertia() { if (this.inertia) { cancelAnimationFrame(this.inertia); this.inertia = null; } }
     destroy() {
+      this.clearGyro();
       this._destroyed = true; this.playing = false; this.anim = null; this._liveQ = [];
       this._cancelAnim(); this.stopInertia();
       if (this._dragRaf) { cancelAnimationFrame(this._dragRaf); this._dragRaf = 0; }

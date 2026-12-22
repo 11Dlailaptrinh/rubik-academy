@@ -909,6 +909,41 @@
   }
 
   /* ---------- Smart Cube trực tiếp (Bluetooth) ---------- */
+  function gyroControls(host,P,orient){
+    const sc=window.SmartCube;
+    const panel=el('<div style="text-align:center;width:100%"><div class="ctrls"><label class="sc-chk"><input type="checkbox" checked> Con quay 3D</label><button class="btn sm">Căn lại góc cầm</button></div><small class="legend" role="status"></small></div>');
+    const sim=host.querySelector('.sc-sim');
+    host.insertBefore(panel,sim);
+    const toggle=panel.querySelector('input'), btn=panel.querySelector('button'), msg=panel.querySelector('small');
+    let last=0, since=performance.now(), mode=orient(), connected=sc.status.connected;
+    function status(){
+      panel.hidden=!connected;
+      const now=performance.now();
+      const text=!toggle.checked?'Đã tắt · Kéo để xoay hình':last && now-last<2000?'Đang theo tay · Giữ đúng hướng rồi bấm căn lại nếu bị lệch':
+        now-since<3500?'Đang chờ cảm biến · Thử nghiêng khối':'Chưa nhận tín hiệu con quay. Bạn vẫn có thể kéo để xoay hình.';
+      if(text!==msg.textContent)msg.textContent=text;
+      btn.disabled=!toggle.checked;
+    }
+    function reset(){
+      since=performance.now();last=0;
+      P.clearGyro();P.resetView();status();
+    }
+    toggle.onchange=btn.onclick=reset;
+    const off=sc.onGyro(q=>{
+      if(!connected||!toggle.checked)return;
+      const stale=performance.now()-last>2000;
+      last=performance.now();
+      P.followGyro(q,mode);
+      if(stale)status();
+    });
+    const offStatus=sc.on(type=>{
+      if(type!=='status'||(connected===sc.status.connected&&mode===orient()))return;
+      connected=sc.status.connected;mode=orient();reset();
+    });
+    status();
+    const timer=setInterval(status,750);
+    return {reset,destroy(){off();offStatus();clearInterval(timer);}};
+  }
   function renderSmart() {
     const SC = window.SmartCube;
     const TRAIN_PRESETS = [
@@ -1000,6 +1035,7 @@
     const colorFnOf = () => SC && SC.status.orient === 'wca' ? s => SC.WCA_COLORS[s.c] : undefined;
     const P = regPlayer(new R.Player($('#sccv'), { size: 350, colorFn: colorFnOf() }));
     P.load(SC ? C.clone(SC.state) : C.solved(), '');
+    const gyro=gyroControls($('#sccv').parentElement,P,()=>SC.status.orient);
 
     function updateStatus() {
       const st = SC.status;
@@ -1111,7 +1147,7 @@
     });
     let logFrame = 0;
     const speedTick=setInterval(updateSpeed,100);
-    stopHero = () => { off(); cancelAnimationFrame(logFrame); clearInterval(speedTick); };
+    stopHero = () => { gyro.destroy(); off(); cancelAnimationFrame(logFrame); clearInterval(speedTick); };
 
     $('#gani4').onclick = () => SC.connect({ganOnly:true});
     $('#scconn').onclick = () => { if (SC.status.connected) SC.disconnect(); else SC.connect(); };
@@ -1130,7 +1166,7 @@
       '4. Chọn đúng hướng cầm (Vàng trên hay Trắng trên) để mặt xoay trên màn hình khớp tay bạn.'
     );
     $('#scsync').onclick = () => SC.resetState();
-    $('#scview').onclick = () => P.resetView();
+    $('#scview').onclick = gyro.reset;
     $('#scsolve').onclick = () => {
       let st = C.clone(SC.state);
       // bộ giải CFOP dùng hệ màu vàng trên (U), trắng dưới (D), cam phải (R), đỏ trái (L)
@@ -1283,6 +1319,7 @@
   function closeModal() {
     if (modal.classList.contains('hidden')) return;
     modalCtx?.trainer?.destroy();
+    modalCtx?.gyro?.destroy();
     modal.classList.add('hidden'); if (player) { player.destroy(); player = null; }
     const cb = modalCtx && modalCtx.onClose; modalCtx = null; cb && cb();
   }
@@ -1345,6 +1382,7 @@
 
   function openDetail(it, list, onClose) {
     modalCtx?.trainer?.destroy();
+    modalCtx?.gyro?.destroy();
     const base = it.base || it, idx = list.indexOf(base);
     const vars = base.N ? [] : base.variants || [], vi = it.vi || 0;
     modalCtx = { onClose };
@@ -1410,6 +1448,7 @@
     const P = player;
     const trainerBox = sheet.querySelector('.case-trainer');
     if (trainerBox) modalCtx.trainer = window.CaseTrainer.mount(trainerBox,it,P,sheet);
+    if (trainerBox) modalCtx.gyro=gyroControls(trainerBox,P,()=>'cfop');
     const film = $('#film'), toks = C.tokens(it.play);
     P.states.forEach((s, i) => {
       const f = el(`<button class="fr" title="${i ? 'Sau bước ' + i : 'Trạng thái ban đầu'}"><canvas></canvas><span>${i ? esc(toks[i - 1]) : 'Đầu'}</span></button>`);
@@ -1528,6 +1567,7 @@
       prev.load(prevState(), '');
     }
     const sc = window.SmartCube, status = sc.status;
+    const gyro=gyroControls($('#svcv').parentElement,prev,()=>'cfop');
     let live = false, connected = false, revision = 0;
     function updateConnection() {
       $('#svconnect').disabled = $('#svgan').disabled = status.connecting;
@@ -1702,7 +1742,7 @@
     paint();
     const off = sc.on(syncCube);
     syncCube('status');
-    stopHero = () => { revision++; off(); document.removeEventListener('pointerup', stopPaint); };
+    stopHero = () => { revision++; gyro.destroy(); off(); document.removeEventListener('pointerup', stopPaint); };
   }
 
   function renderPractice() {

@@ -550,11 +550,23 @@
     return { type: 'other' };
   }
 
-  function createGanV2Parser(codec, onMove, onBattery, onLoss) {
+  const gyroListeners=new Set();
+  function emitGyro(q){ for(const f of gyroListeners) f(q); }
+  function readGyro(bits,offset,callback){
+    if(!callback || bits.length<offset+64)return;
+    const q=[0,16,32,48].map(i=>{
+      const n=parseInt(bits.slice(offset+i,offset+i+16),2);
+      return (n&32767)*(n&32768?-1:1)/32767;
+    });
+    const size=Math.hypot(...q);
+    if(size>.8 && size<1.2)callback(q.map(v=>v/size));
+  }
+  function createGanV2Parser(codec, onMove, onBattery, onLoss, onGyro) {
     let prevCnt = -1;
     return function feed(dv) {
       const bits = bytesToBits(codec.decode(dvToBytes(dv)));
       const mode = parseInt(bits.slice(0, 4), 2);
+      if(mode===1)return readGyro(bits,4,onGyro);
       if (mode === 4) {
         if (prevCnt === -1) prevCnt = parseInt(bits.slice(4, 12), 2);
       } else if (mode === 9) {
@@ -665,11 +677,12 @@
     return feed;
   }
 
-  function createGanV4Parser(codec, onMove, onBattery, reqHistory, onLoss) {
+  function createGanV4Parser(codec, onMove, onBattery, reqHistory, onLoss, onGyro) {
     const stream=ganStream(onMove,reqHistory,onLoss);
     function feed(dv) {
       const bits = bytesToBits(codec.decode(dvToBytes(dv)));
       const mode = parseInt(bits.slice(0, 8), 2);
+      if(mode===0xec)return readGyro(bits,16,onGyro);
       const len = parseInt(bits.slice(8, 16), 2);
       if (mode === 0xed) {
         const cnt = parseInt(bits.slice(24, 32) + bits.slice(16, 24), 2) & 0xff;
@@ -1005,9 +1018,9 @@
           req[4]=count;
           sendReq(req);
         };
-        const feed = isV2 ? createGanV2Parser(codec, handleRawMove, setBattery, reportLoss)
+        const feed = isV2 ? createGanV2Parser(codec, handleRawMove, setBattery, reportLoss, emitGyro)
           : isV3 ? createGanV3Parser(codec, handleRawMove, setBattery, requestHistory, reportLoss)
-          : createGanV4Parser(codec, handleRawMove, setBattery, requestHistory, reportLoss);
+          : createGanV4Parser(codec, handleRawMove, setBattery, requestHistory, reportLoss, emitGyro);
         ganFeed=feed;
         resetState();
         const onVal = e => feed(e.target.value);
@@ -1109,6 +1122,7 @@
   };
 
   const smartCubeApi = {
+    onGyro(f){gyroListeners.add(f);return ()=>gyroListeners.delete(f);},
     connect: scConnect,
     disconnect: () => scDisconnect(false),
     resetState,
