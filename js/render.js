@@ -382,13 +382,14 @@
       this.gyroTime=null;
       this.gyroBase=this.gyroMat=this.gyroCurrent=null;
     }
-    followGyro(sample,orient){
+    followGyro(sample,orient,record=true){
       if(this._destroyed)return;
       // GAN: đỏ, xanh dương, trắng. WCA: đỏ, trắng, xanh lá.
       if(!this.gyroBase)this.gyroBase=sample.slice();
       const relative=relativePose(this.gyroBase,sample);
       const axes=this.gyroAxes || (orient==='wca'?[1,3,-2]:[-1,-3,-2]);
       const q=[relative[0],...axes.map(n=>Math.sign(n)*relative[Math.abs(n)])];
+      if(record)this.onPose?.(gyroMatrix(q));
       const samples=this.gyroSamples??=[];
       const stamp=performance.now();
       if(samples.length && stamp-samples.at(-1).time>250)samples.length=0;

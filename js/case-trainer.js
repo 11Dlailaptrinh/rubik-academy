@@ -46,7 +46,7 @@
       get next(){return pending.map(p=>p.half||p.token).join(' ');},
       get fix(){return fixes.slice().reverse().join(' ');},
       feed(t){
-        if(!/^[URFDLB](2|')?$/.test(t))return;
+        if(!/^[URFDLBxyz](2|')?$/.test(t))return;
         if(t.endsWith('2')){
           const face=t[0],p=pending.find(p=>p.token[0]===face);
           const dir=fixes.at(-1)||p?.half||(p?.token.endsWith("'")?p.token:face);
@@ -66,7 +66,15 @@
     const label=box.querySelector('.case-status'),info=box.querySelector('small');
     const tokens=[...sheet.querySelectorAll('#algbox .mv')];
     const setupAvailable=setup.some(s=>s.turns.length);
-    const canTrack=main.some(s=>s.turns.length);
+    const canTrack=main.length>0;
+    const pose=root.MotionNotation.create();
+    let hasGyro=false;
+    player.onPose=matrix=>{
+      const mv=pose.pose(matrix);
+      hasGyro=true;
+      if(mv&&run&&!run.done&&/^[xyz]/.test(run.fix||run.next))
+        accept(mv,{ts:performance.now()});
+    };
     function draw(){
       const active=run&&!run.done;
       get('start').textContent=st.connecting?'Đang kết nối…':!st.connected?'📡 Kết nối Smart Cube':active||run?.done?'↻ Luyện lại':'📡 Luyện công thức';
@@ -86,11 +94,13 @@
         label.textContent=(preparing?'Tạo từ khối đã giải':'Luyện')+' · '+(run.index+1)+'/'+steps.length+' · '+steps[run.index].name+' → Xoay '+run.next;
       }
       info.textContent=st.syncWarning || (run?.done?'Nhanh nhất '+best.toFixed(2)+' giây · '+errors+' lần sai lượt vừa rồi':
-        'Giữ vàng trên, xanh lá trước. Xoay theo chữ sau mũi tên. Lát giữa và nước rộng được đổi sang mặt ngoài, bỏ qua xoay cả khối. Chỉ kiểm tra nước đi.');
+        'Giữ vàng trên, xanh lá trước. Xoay theo chữ sau mũi tên. Lát giữa và nước rộng được đổi sang mặt ngoài. '+(hasGyro?'Con quay kiểm tra x y z.':'Chưa nhận con quay, bỏ qua x y z trong công thức có xoay mặt.'));
     }
     function start(isSetup){
       preparing=isSetup;
-      run=tracker(preparing?setup:main);
+      const steps=preparing?setup:main;
+      const trackRotations=hasGyro||!steps.some(s=>s.turns.length);
+      run=tracker(steps.map(s=>trackRotations&&!s.turns.length?{...s,turns:[s.name]}:s));
       errors=0;started=null;
       player.seek(preparing?0:run.index);
       draw();
@@ -120,6 +130,9 @@
       }
       if(type!=='move'||!run||run.done||!st.connected)return;
       const mv=st.orient==='cfop'?data.move:sc.remapMove(data.raw,'cfop');
+      accept(mv,data);
+    });
+    function accept(mv,data){
       if(started===null)started=data;
       const wasFix=run.fix;
       run.feed(mv);
@@ -133,9 +146,9 @@
         reps++;
       }
       draw();
-    });
+    }
     draw();
-    return {stop,destroy(){off();sheet.removeEventListener('click',manual,true);}};
+    return {stop,destroy(){player.onPose=null;off();sheet.removeEventListener('click',manual,true);}};
   }
   const api={plan,tracker,mount};
   if(typeof module!=='undefined')module.exports=api;else root.CaseTrainer=api;

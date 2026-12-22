@@ -1008,7 +1008,7 @@
         applied=sc.gyroReference;
         P.setGyroReference(applied,mode);
       }
-      P.followGyro(q,mode);
+      P.followGyro(q,mode,step<0);
       if(stale)status();
     });
     const offStatus=sc.on(type=>{
@@ -1028,24 +1028,19 @@
       ['PLL T', "R U R' U' R' F R2 U' R' U' R U R' F'"],
       ['PLL Jb', "R U R' F' R U R' U' R' F R2 U' R'"],
       ['PLL Ua', "R U' R U R U R U' R' U' R2"],
-      ['PLL H', "R2 U2 R U2 R2 U2 R2 U2 R U2 R2"]
+      ['PLL H', "R2 U2 R U2 R2 U2 R2 U2 R U2 R2"],
+      ['PLL H · M', "M2 U M2 U2 M2 U M2"],
+      ['Lát giữa', "M E S S' E' M'"],
+      ['Xoay khối', "x y z z' y' x'"]
     ];
     const stats=window.TurnStats;
-    let mergeMoves = true, recentTurns = [];
+    const N=window.MotionNotation,orientation=N.create();
+    let mergeMoves = true, recentTurns = [], interpreted=true;
+    let events=SC.history.map(({move,ts,cubeMs})=>({move,ts,cubeMs}));
     // trạng thái luyện công thức trực tiếp
     let trRaw = TRAIN_PRESETS[0][1], trSteps = [], trIdx = 0, trFix = [], trT0 = 0, trReps = 0, trBest = null, trLast = null;
 
-    const expandQuarters = alg => {
-      const out = [];
-      for (const t of C.tokens(alg)) {
-        if (!/^[RLUDFB](2|')?$/.test(t)) continue;
-        if (t.endsWith('2')) out.push(t[0] + '2');
-        else out.push(t);
-      }
-      return out;
-    };
-    const invQ = t => t.endsWith("'") ? t[0] : t[0] + "'";
-    const mergeStream = () => stats.turns(SC.history,mergeMoves);
+    const mergeStream = () => stats.turns(interpreted?N.infer(events):SC.history,mergeMoves);
 
     view.innerHTML = `
       <div class="sec-h"><div><h1>📡 Smart Cube trực tiếp</h1><p class="lead" style="margin:0">Kết nối Smart Cube qua Bluetooth để theo dõi chuyển động 3D trực tiếp, ghi lại công thức bạn vừa xoay và luyện công thức từng bước.</p></div></div>
@@ -1072,7 +1067,7 @@
           </div>
           <div class="sc-sim">
             <small>Xoay nhanh (thử nghiệm không cần Smart Cube):</small>
-            <div class="sc-sim-btns">${['U', "U'", 'R', "R'", 'F', "F'", 'D', "D'", 'L', "L'", 'B', "B'"].map(m => `<button class="btn sm" data-mv="${m}">${m}</button>`).join('')}</div>
+            <div class="sc-sim-btns">${[...'URFDLBMESxyzrudflb'].flatMap(t=>[t,t+"'"]).map(m => `<button class="btn sm" data-mv="${m}">${m}</button>`).join('')}</div>
           </div>
         </div>
         <div class="sc-right">
@@ -1086,10 +1081,12 @@
             <div class="sc-loghead">
               <b>📝 Ghi nhận chuyển động trực tiếp</b>
               <label class="sc-chk"><input type="checkbox" id="scmerge" checked> Gộp nước (R R → R2)</label>
+              <label class="sc-chk"><input type="checkbox" id="scnotation" checked> Nhận dạng M E S · x y z · nước rộng</label>
               <button class="btn sm" id="sccopy">📋 Chép</button>
               <button class="btn sm" id="scclear">🧹 Xoá log</button>
             </div>
             <div class="sc-moves" id="scmoves"><span class="sc-empty">Hãy xoay Smart Cube (hoặc bấm nút xoay thử bên trái) — từng nước đi sẽ hiện ngay tại đây.</span></div>
+            <small class="legend">Bật con quay, căn xanh lá phía trước. Xoay cả khối khoảng 90° để ghi x, y, z. Lát giữa và nước rộng được suy ra khi mặt ngoài và con quay chuyển động cùng lúc. Bỏ chọn nhận dạng để xem tín hiệu gốc. Xoay cả khối không tính TPS.</small>
           </div>
           <div class="box sc-train">
             <div class="sc-loghead">
@@ -1097,7 +1094,7 @@
               <select class="btn sm" id="trpre" aria-label="Chọn công thức luyện tập">${TRAIN_PRESETS.map(([n, a], i) => `<option value="${i}">${esc(n)}</option>`).join('')}</select>
             </div>
             <div class="toolbar" style="margin:8px 0 6px">
-              <input id="tralg" value="${esc(trRaw)}" placeholder="Nhập công thức (chỉ mặt ngoài R U F L D B)…" style="flex:1">
+              <input id="tralg" value="${esc(trRaw)}" placeholder="Ví dụ M2 U M2 hoặc x Rw S' y2" style="flex:1">
               <button class="btn sm" id="trset">Đặt</button>
               <button class="btn sm" id="trrst">↺ Làm lại</button>
             </div>
@@ -1132,10 +1129,11 @@
       $('#sctps').textContent=SC.status.syncWarning?'—':speed.toFixed(2)+' TPS';
     }
     function updateLog() {
-      recentTurns=mergeStream();
-      const shown = recentTurns.map(x=>x.move);
+      const stream=mergeStream();
+      recentTurns=stream.filter(r=>!N.rotation(r.move));
+      const shown = stream.map(x=>x.move);
       $('#scsol').innerHTML = SC.status.solved ? '<span style="color:var(--ok)">✓ Đã giải</span>' : '<span style="color:var(--accent)">Đang xoay</span>';
-      $('#scnum').textContent = String(shown.length);
+      $('#scnum').textContent = String(recentTurns.length);
       const dt = recentTurns.length>1 ? stats.elapsed(recentTurns[0],recentTurns.at(-1))/1000 : 0;
       $('#sctm').textContent = dt ? dt.toFixed(2) + 's' : '0.00s';
       updateSpeed();
@@ -1157,16 +1155,42 @@
     }
 
     // Luyện công thức: hỗ trợ nước kép (vd R2 = xoay R hai lần hoặc R' hai lần) và báo quay ngược khi sai
-    let halfDone = ''; // lưu hướng nửa đầu của nước 2 (vd 'R' hoặc "R'")
+    let halfDone = '', trainTimer=0, pending=[], simulating=false;
+    const invQ=C.invertToken;
+    function record(rec){
+      events.push(rec);
+      if(events.length>500)events.shift();
+      if(!logFrame)logFrame=requestAnimationFrame(()=>{logFrame=0;updateLog();});
+      if(!interpreted||rec.manual){if(interpreted||!N.rotation(rec.move))feedTrainer(rec.raw||rec.move,rec);return;}
+      pending.push(rec);
+      if(!trainTimer)trainTimer=setTimeout(flush,190);
+    }
+    function flush(){
+      trainTimer=0;
+      const cutoff=performance.now()-180;
+      pending=N.infer(pending);
+      while(pending.length&&pending[0].ts<=cutoff){
+        const r=pending.shift();
+        feedTrainer(r.move,r);
+      }
+      if(pending.length)trainTimer=setTimeout(flush,Math.max(5,pending[0].ts-cutoff+1));
+    }
+    P.onPose=mat=>{
+      const move=orientation.pose(mat);
+      if(move)record({move,ts:performance.now()});
+    };
     function resetTrainer(keepStats) {
-      trSteps = expandQuarters(trRaw);
+      clearTimeout(trainTimer);trainTimer=0;pending=[];
+      try{
+        trSteps=C.parseAlg(trRaw.replace(/[’′]/g,"'")).map(m=>m.base+(m.q===2?'2':m.q<0?"'":''));
+      }catch{trSteps=[];}
       trIdx = 0; trFix = []; halfDone = ''; trT0 = 0;
       if (!keepStats) { trReps = 0; trBest = null; trLast = null; }
       drawTrainer();
     }
     function drawTrainer() {
       const box = $('#trsteps');
-      if (!trSteps.length) { box.innerHTML = '<span class="sc-empty">Công thức cần gồm các nước mặt ngoài R, U, F, L, D, B.</span>'; return; }
+      if (!trSteps.length) { box.textContent='Ký hiệu không hợp lệ. Dùng U D L R F B, M E S, x y z hoặc nước rộng như r, Rw.'; $('#trstat').textContent='';return; }
       box.innerHTML = trSteps.map((m, i) => {
         const cls = i < trIdx ? 'done' : i === trIdx ? (trFix.length ? 'err' : halfDone ? 'half' : 'cur') : '';
         return `<span class="mv ${cls}">${esc(m)}</span>`;
@@ -1176,7 +1200,8 @@
         st.innerHTML = `<span style="color:var(--bad)">✗ Lệch bước — xoay ngược lại: <code>${esc(trFix.slice().reverse().join(' '))}</code></span>`;
       } else {
         const info = [`Hoàn thành: <b>${trReps}</b> lần`];
-        if (trLast != null) info.push(trSteps.length>1 && trLast>0 ? `Vừa xong: <b>${(trLast / 1000).toFixed(2)}s</b> (${stats.rate(trSteps.length,trLast).toFixed(2)} TPS)` : 'Chưa đủ dữ liệu đo TPS');
+        const count=trSteps.filter(t=>!N.rotation(t)).length;
+        if (trLast != null) info.push(count>1 && trLast>0 ? `Vừa xong: <b>${(trLast / 1000).toFixed(2)}s</b> (${stats.rate(count,trLast).toFixed(2)} TPS)` : 'Chưa đủ dữ liệu đo TPS');
         if (trBest != null) info.push(`Nhanh nhất: <b style="color:var(--ok)">${(trBest / 1000).toFixed(2)}s</b>`);
         st.innerHTML = info.join(' · ');
       }
@@ -1217,9 +1242,10 @@
     const off = SC.on((type, data) => {
       if (type === 'move') {
         P.liveMove(data.move, data.state);
-        if (!logFrame) logFrame = requestAnimationFrame(() => { logFrame = 0; updateLog(); });
-        feedTrainer(data.move,data);
+        if(!simulating)record({move:orientation.project(data.move),raw:data.move,ts:data.ts,cubeMs:data.cubeMs});
       } else if (type === 'reset') {
+        events=[];orientation.reset();
+        if(!SC.status.connected)P.gyroMat=null;
         resetTrainer(true);
         P.load(C.clone(SC.state), '');
         updateStatus();
@@ -1230,7 +1256,7 @@
     });
     let logFrame = 0;
     const speedTick=setInterval(updateSpeed,100);
-    stopHero = () => { gyro.destroy(); off(); cancelAnimationFrame(logFrame); clearInterval(speedTick); };
+    stopHero = () => { gyro.destroy(); off(); cancelAnimationFrame(logFrame); clearInterval(speedTick); clearTimeout(trainTimer); };
 
     $('#gani4').onclick = () => SC.connect({ganOnly:true});
     $('#scconn').onclick = () => { if (SC.status.connected) SC.disconnect(); else SC.connect(); };
@@ -1262,15 +1288,31 @@
       location.hash = '#/3x3/solve';
     };
     $('#scmerge').onchange = e => { mergeMoves = e.target.checked; updateLog(); };
+    $('#scnotation').onchange=e=>{interpreted=e.target.checked;resetTrainer(true);updateLog();};
     $('#sccopy').onclick = () => {
       const txt = mergeStream().map(x=>x.move).join(' ');
       if (!txt) return;
       if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(txt).catch(() => {});
       const b = $('#sccopy'); b.textContent = '✓ Đã chép'; setTimeout(() => { if (b) b.textContent = '📋 Chép'; }, 1200);
     };
-    $('#scclear').onclick = () => { SC.history.length = 0; SC.status.moveCount = 0; resetTrainer(true); updateLog(); };
+    $('#scclear').onclick = () => { events=[]; SC.history.length = 0; SC.status.moveCount = 0; resetTrainer(true); updateLog(); };
     view.querySelector('.sc-sim-btns').onclick = e => {
-      const b = e.target.closest('[data-mv]'); if (b) SC.simulateMove(b.dataset.mv, false);
+      const b = e.target.closest('[data-mv]'); if (!b) return;
+      const move=b.dataset.mv;
+      simulating=true;
+      try{
+        for(const t of window.CaseTrainer.plan(move)[0].turns){
+          const face=[...'URFDLB'].find(f=>orientation.project(f)===t[0]);
+          SC.simulateMove(face+t.slice(1));
+        }
+        const rot=({M:"x'",E:"y'",S:'z',r:'x',l:"x'",u:'y',d:"y'",f:'z',b:"z'",x:'x',y:'y',z:'z'})[move[0]];
+        if(rot){
+          const m=N.matrix(move.endsWith("'")?C.invertToken(rot):rot);
+          P.gyroMat=orientation.rotate(m);
+          P.draw();
+        }
+        record({move,ts:performance.now(),manual:true});
+      }finally{simulating=false;}
     };
     $('#trpre').onchange = e => { trRaw = TRAIN_PRESETS[+e.target.value][1]; $('#tralg').value = trRaw; resetTrainer(false); };
     $('#trset').onclick = () => { trRaw = $('#tralg').value; resetTrainer(false); };
