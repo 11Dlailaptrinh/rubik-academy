@@ -3,15 +3,15 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Cập nhật Rubik Academy</title>
-<style>body{background:#10141c;color:#e8ebf2;font:17px/1.6 system-ui;max-width:30em;margin:15vh auto;padding:24px}a{color:#ffd500}</style>
+<style>body{background:#10141c;color:#e8ebf2;font:17px/1.6 system-ui;max-width:30em;margin:15vh auto;padding:24px}a{color:#64ebcc}</style>
 <h1>Rubik Academy</h1>
 <p id="status">Đang cập nhật bài học và công thức…</p>
-<a href="./index.html#/roux">Mở Roux</a>
+<a href="./index.html#/home">Mở Rubik Academy</a>
 <script>
 (async()=>{
   const status=document.getElementById('status');
   try {
-    if(!('serviceWorker' in navigator))return location.replace('./index.html?open='+Date.now()+'#/roux');
+    if(!('serviceWorker' in navigator))return location.replace('./index.html?open='+Date.now()+'#/home');
     const sw=navigator.serviceWorker;
     const reg=await sw.register('./sw.js',{updateViaCache:'none'});
     await reg.update();
@@ -25,7 +25,7 @@
       setTimeout(reject,60000);
       check();
     });
-    location.replace('./index.html#/roux');
+    location.replace('./index.html#/home');
   } catch {
     status.innerHTML='Chưa tải được bản mới. Kiểm tra kết nối rồi <a href="update.html">thử lại</a>.';
   }

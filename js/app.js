@@ -212,24 +212,6 @@
     return it;
   });
 
-  /* ---------- Khối lớn: 4×4 và 5×5 (phương pháp thu gọn) ---------- */
-  const BCUBE = window.BigCube;
-  const BIG_PAL = ['#4aa8ff', '#3ddc84', '#ffd500', '#c77dff', '#ff7a1a', '#2dd4bf', '#ff5d8f'];
-  const BIG_GROUP_DESC = {
-    'Ký hiệu lớp rộng & lớp trong': 'Trên khối lớn, ngoài R U F… còn có nước đi nhiều lớp (Rw, 3Rw) và nước đi lớp trong (2R, 3R). Bấm từng thẻ để xem lớp nào quay — lớp đang quay được tô màu đầy đủ, phần còn lại làm nhạt.',
-    'Hai tâm cuối (L2C)': 'Đủ 7 thế có thể gặp khi chỉ còn tâm trên (vàng) và tâm trước (xanh lá) lẫn nhau. Chỉ dùng Rw, U, F — đúng kiểu speedcuber. Trước khi làm, xoay U / F để mặt trên và mặt trước khớp hình (2 nước này không phá gì).',
-    'Hai tâm cuối (L2C) — ghép thanh 1×3': 'Thao tác nền tảng: đưa thanh 1×3 ở cột phải của mặt trước lên mặt trên (Rw), xoay U để đổi chỗ, rồi đưa cột về (Rw\'). Ghép xong thanh ở mặt trên rồi mới chèn — giống cách làm L2C 4×4.',
-    'Sửa ô lẻ cuối — tâm chéo': 'Khi chỉ còn vài ô tâm chéo (X-center) lẫn giữa mặt trên và mặt trước.',
-    'Sửa ô lẻ cuối — tâm chữ thập': 'Khi chỉ còn vài ô tâm chữ thập (T-center) lẫn giữa mặt trên và mặt trước. 3R là lớp giữa (giống M\' của 3×3).',
-    'Ghép cạnh 3-2-3 (Yau)': 'Ghép 2 cạnh FL và FR cùng lúc bằng "flip-flop" R U R\' F R\' F\' R kẹp giữa 2 nước lệch lớp. Không đụng cạnh tầng dưới nên dùng được cả khi đã làm cross (phương pháp Yau).',
-    'Hai cạnh cuối (L2E)': 'Khi chỉ còn 2 cạnh chưa ghép: đặt chúng ở FL và FR rồi dùng công thức L2E — ngắn hơn flip-flop.'
-  };
-  Object.assign(GROUP_DESC, BIG_GROUP_DESC);
-  const bigStateOf = (N, d) => {
-    const B = BCUBE.make(N);
-    if (d.start && d.start.flip) return B.flipEdge(B.solved(), d.start.flip);
-    return d.demo ? B.solved() : B.caseState(d.alg);
-  };
   const META = {
     f2l: {
       name: 'F2L', full: 'First Two Layers', count: 41,
@@ -251,10 +233,6 @@
       name: 'ZBLL', full: 'Zborowski–Bruchem Last Layer', count: 472,
       intro: 'Khi chữ thập vàng đã có, ZBLL giải <b>toàn bộ tầng trên trong 1 công thức</b> (thay cho OLL + PLL). Có 472 trường hợp, chia theo <b>hình góc</b> (T, U, L, H, Pi, Sune, Anti-Sune) → <b>nhóm góc</b> (cùng cách xếp góc, mỗi nhóm 12 ca, riêng H 10 ca) → cách xếp cạnh. Ca đầu tiên của mỗi nhóm là <b>COLL</b>. Cách học: thuộc COLL trước, rồi học dần từng nhóm. Ca nào chưa thuộc có thể giải 2 bước: COLL của nhóm + 1 PLL cạnh (ghi ở mỗi thẻ). Mọi công thức do máy tìm (≤16 nước, chỉ dùng R U F D) và đã kiểm chứng bằng mô phỏng.'
     },
-    b4: { name: '4×4', full: 'Phương pháp thu gọn (Reduction) · tâm · cạnh · parity', count: 0,
-      intro: 'Khối <b>4×4</b> không có tâm cố định: mỗi mặt có 4 ô tâm, và mỗi cạnh gồm <b>2 cánh</b> (wing). Cách giải phổ biến là <b>phương pháp thu gọn (reduction)</b> — biến 4×4 thành một khối 3×3 rồi giải như thường:<ol><li><b>Tâm:</b> ghép 4 ô tâm mỗi mặt thành một màu (đặt đúng sơ đồ: vàng ↔ trắng, xanh lá ↔ xanh dương, cam ↔ đỏ; vàng trên, xanh lá trước thì cam phải, đỏ trái).</li><li><b>Ghép cạnh:</b> ghép 2 cánh cùng cặp màu thành 1 cạnh (đủ 12 cạnh) mà không phá tâm đã làm.</li><li><b>Giải như 3×3:</b> coi mỗi cạnh ghép là một cạnh, 4 ô tâm là một tâm, dùng CFOP / từng tầng. Chỉ dùng nước mặt ngoài (R, U, F…).</li><li><b>Parity:</b> đôi khi gặp tình huống không thể có trên 3×3 — công thức nằm ở phần <b>Trường hợp đặc biệt</b> của mục <b>OLL</b> và <b>PLL</b> 4×4.</li></ol>Mục <b>Tâm</b> và <b>Ghép cạnh</b> có các công thức <b>commutator</b> (A B A\' B\') chỉ hoán vị vòng 3 mảnh — dùng cho các ô lẻ cuối cùng. Mục <b>F2L / OLL / PLL</b> là toàn bộ CFOP đã dịch sang ký hiệu 4×4 (<code>r</code> → <code>3Rw</code>, <code>M</code> → <code>2-3L</code>). Mọi công thức đã được kiểm chứng bằng mô phỏng khối 4×4. Bên dưới là các ký hiệu riêng của khối lớn.' },
-    b5: { name: '5×5', full: 'Phương pháp thu gọn (Reduction) · tâm · cạnh', count: 0,
-      intro: 'Khối <b>5×5</b> có tâm cố định (như 3×3), mỗi mặt có 9 ô tâm: 1 tâm cố định + 4 <b>T-center</b> (dấu cộng) + 4 <b>X-center</b> (4 góc). Mỗi cạnh gồm <b>3 mảnh</b>: 2 cánh (wing) + 1 cạnh giữa. Cách giải là <b>thu gọn về 3×3</b>:<ol><li><b>Tâm:</b> ghép X-center và T-center cho từng mặt (tâm cố định cho biết màu của mặt đó).</li><li><b>Ghép cạnh:</b> ghép cặp cánh + cạnh giữa thành cạnh hoàn chỉnh (đủ 12 cạnh).</li><li><b>Giải như 3×3.</b></li></ol>Khác 4×4, <b>5×5 không có parity</b> — nhờ có tâm cố định và cạnh giữa nên mọi tình huống ở bước 3 đều là tình huống 3×3 bình thường. Công thức tâm chéo và cánh cạnh của 4×4 dùng được nguyên cho 5×5 (nước <code>2U</code>, <code>2R</code> là lớp thứ 2); thêm các công thức dùng lớp giữa <code>3U</code>… cho T-center và cạnh giữa. Mục <b>F2L / OLL / PLL</b> là toàn bộ CFOP đã dịch sang ký hiệu 5×5 (<code>r</code> → <code>4Rw</code>, <code>M</code> → <code>2-4L</code>). Mọi công thức đã được kiểm chứng bằng mô phỏng khối 5×5. Bên dưới là các ký hiệu riêng của khối lớn.' },
     wv: {
       name: 'Winter Variation', full: 'WV — chèn cặp cuối + làm vàng mặt trên', count: 27,
       intro: 'Khi còn <b>cặp F2L cuối</b> đã ghép sẵn, sẵn sàng chèn bằng <code>R U R\'</code>, và tầng trên <b>đã có chữ thập vàng</b>: WV chèn cặp và làm vàng cả mặt trên trong <b>1 công thức</b>, bỏ qua bước OLL. Có 27 trường hợp, xếp theo hình mặt trên sẽ ra nếu chỉ chèn bình thường. <b>Cách đọc hình:</b> cặp trước-phải có màu đầy đủ, tầng trên chỉ hiện vàng / xám, phần đã giải bị làm nhạt.'
@@ -269,84 +247,11 @@
     return { n, total: list.length, pct: list.length ? Math.round(n * 100 / list.length) : 0 };
   };
 
-  /* ---------- Các loại khối (sổ đăng ký) ----------
-     Mỗi loại khối là một mục chính trên thanh bên; bên trong là các mục con (CFOP + trường hợp đặc biệt riêng).
-     Thêm khối mới, vd 6×6: sinh BigData[6] (tools/gen-big.js + tools/build-big.js) — bigPuzzle(6) tự dựng
-     Tâm / Ghép cạnh / F2L / OLL / PLL (CFOP dịch tự động từ 3×3, kiểm chứng bằng tools/verify-big-cfop.js). */
-  const BIG_INTRO = { 4: META.b4.intro, 5: META.b5.intro };
-  delete META.b4; delete META.b5;
-  function bigItem(N, d, groups) {
-    const it = { key: d.id, kind: 'big', big: true, N, title: d.title, alg: d.alg, play: d.alg,
-      group: d.special ? SPECIAL_G : d.group, gc: d.special ? '#ff5d8f' : BIG_PAL[Math.max(0, groups.indexOf(d.group)) % BIG_PAL.length],
-      tags: d.tags || [], star: false, desc: d.desc, special: !!d.special, demo: !!d.demo, after: d.after, parity: d.kind === 'parity', hl: d.hl,
-      setup: d.start ? (d.start.flip ? `(1 cặp cạnh ${d.start.flip} bị lật — tình huống này xuất hiện khi ghép cạnh, không tạo bằng xoay thường)` : undefined) : d.demo ? '' : undefined };
-    lazyProp(it, 'state', () => bigStateOf(N, d));
-    lazyProp(it, 'colorFn', function () {
-      const B = BCUBE.make(N), state = this.state;
-      let hlFn;
-      if (d.demo) { const lay = B.parseAlg(d.alg)[0].lay; hlFn = s => lay(s.home); }
-      else if (d.hl === 'centers') hlFn = s => /center|fixed/.test(B.kind(s.home));
-      else if (d.hl === 'edges') {
-        const ext = N - 1, nm = p => (Math.abs(p[1]) === ext ? (p[1] > 0 ? 'U' : 'D') : '') + (Math.abs(p[2]) === ext ? (p[2] > 0 ? 'F' : 'B') : '') + (Math.abs(p[0]) === ext ? (p[0] > 0 ? 'R' : 'L') : '');
-        const set = new Set(state.filter(s => /wing|mid-edge/.test(B.kind(s.p)) && d.hlEdges.includes(nm(s.p))).map(s => s.home.join() + '|' + s.c));
-        hlFn = s => set.has(s.home.join() + '|' + s.c);
-      } else { const set = new Set(B.misplaced(state).map(s => s.home.join() + '|' + s.c)); hlFn = s => set.has(s.home.join() + '|' + s.c); }
-      return s => (hlFn(s) ? C.FACE_COLORS[s.c] : R.MUTED[s.c]);
-    });
-    return it;
-  }
-  function bigPuzzle(N) {
-    const id = N + 'x' + N, nm = N + '×' + N, B = BCUBE.make(N), data = window.BigData[N];
-    const secOf = d => d.sec || (d.kind === 'notation' ? 'intro' : d.kind === 'parity' ? d.stage : /center/.test(d.kind) ? 'centers' : 'edges');
-    const groups = [...new Set(data.filter(d => !d.special).map(d => d.group))];
-    for (const sec of ['intro', 'centers', 'edges', 'f2l', 'oll', 'pll']) { SETS[id + '/' + sec] = []; SPECIAL[id + '/' + sec] = []; }
-    for (const d of data) (d.special && d.kind !== 'notation' ? SPECIAL : SETS)[id + '/' + secOf(d)].push(bigItem(N, d, groups));
-    // CFOP: dịch nguyên bộ 3×3 sang ký hiệu N×N (r → (N-1)Rw, M → 2-(N-1)L), trạng thái tính lười khi mở mục
-    for (const k of ['f2l', 'oll', 'pll']) SETS[id + '/' + k] = SETS[k].map(it => {
-      const play = B.from3x3(it.play);
-      const copy = {
-        key: id + '-' + it.key, kind: it.kind, num: it.num, name: it.name, title: it.title, nick: it.nick,
-        N, alg: B.from3x3(it.alg), play, pre: it.pre ? B.from3x3(it.pre) : '',
-        group: it.group, gc: it.gc, tags: it.tags.filter(t => !/ công thức$/.test(t)), info: it.info, star: it.star,
-        alts: it.alts, state3: it.state
-      };
-      if (it.alts && it.alts.length) lazyProp(copy, 'variants', () => it.variants);
-      lazyProp(copy, 'state', () => B.caseState(play));
-      return copy;
-    });
-    const conv = `<code>r</code> → <code>${N - 1}Rw</code>, <code>M</code> → <code>2-${N - 1}L</code>`;
-    const cfop = (k, txt) => ({ name: META[k].name, full: `${nm} · ${META[k].full}`, intro: `Sau khi thu gọn (tâm + ghép cạnh xong), ${nm} được giải như một khối 3×3 — đây là đủ ${SETS[k].length} trường hợp ${META[k].name}, công thức đã dịch sang ký hiệu ${nm} (${conv}; các nước mặt ngoài giữ nguyên). Mọi công thức đã kiểm chứng trên khối ${nm} mô phỏng: sau khi thu gọn, trạng thái khớp tuyệt đối với 3×3. ${txt}` });
-    Object.assign(META, {
-      [id + '/intro']: { name: 'Phương pháp & ký hiệu', full: nm + ' · phương pháp thu gọn (Reduction)', intro: BIG_INTRO[N] },
-      [id + '/centers']: { name: 'Tâm', full: nm + ' · bước 1 của phương pháp thu gọn', intro: N === 4
-        ? 'Cách speedcuber làm tâm 4×4: <b>2 tâm đối diện đầu tiên</b> (vd trắng rồi vàng) làm bằng trực giác — ghép từng thanh 1×2 rồi chèn bằng nước lớp rộng (<code>Rw</code>, <code>Uw</code>). Tiếp theo <b>2 tâm kế</b> cũng bằng trực giác, chỉ dùng <code>Rw</code> và <code>U</code> để không phá 2 tâm đầu. Còn <b>2 tâm cuối (L2C)</b>: xoay khối cho chúng nằm ở mặt trên và mặt trước rồi dùng 1 trong 7 công thức dưới. <b>Cách đọc hình:</b> chỉ các ô tâm có màu đầy đủ, cạnh và góc làm nhạt (ở bước này chưa cần quan tâm).'
-        : 'Cách speedcuber làm tâm 5×5: mỗi mặt gồm tâm cố định + 4 tâm chữ thập + 4 tâm chéo. Ghép thành <b>thanh 1×3</b> (tâm chéo – tâm chữ thập – tâm chéo) rồi chèn cả thanh bằng <code>Rw</code> / <code>3Rw</code> — nhanh hơn nhiều so với từng ô. Làm 4 tâm đầu bằng trực giác; <b>2 tâm cuối</b> ở mặt trên + mặt trước dùng các thao tác ghép thanh, cuối cùng sửa các ô lẻ bằng công thức. <b>Cách đọc hình:</b> chỉ các ô tâm có màu đầy đủ.' },
-      [id + '/edges']: { name: 'Ghép cạnh', full: nm + ' · bước 2 của phương pháp thu gọn', intro: (N === 4
-        ? 'Cách speedcuber ghép cạnh 4×4 (Yau / Redux): đặt 2 cạnh chưa ghép ở <b>FL</b> và <b>FR</b> sao cho 2 cánh cùng màu nằm <b>cùng độ cao</b> (cùng nửa trên hoặc cùng nửa dưới) ở hai bên. Lệch lớp (<code>Uw\'</code> hoặc <code>Dw</code>), dùng flip-flop <code>R U R\' F R\' F\' R</code> (lật cạnh FR tại chỗ) rồi trả lớp — cả 2 cạnh được ghép. Trong lúc ghép, đưa cạnh chưa ghép từ tầng trên xuống bằng <code>U</code> và các nước mặt ngoài; 2 cạnh cuối cùng dùng <b>L2E</b>. '
-        : 'Cách speedcuber ghép cạnh 5×5: cạnh giữa cho biết cạnh đó là cạnh nào — ghép 2 cánh vào hai bên cạnh giữa. Dùng y hệt công thức của 4×4 (Uw / Dw là 2 lớp nên cạnh giữa không bị lệch): đặt 2 cạnh ở FL và FR, lệch lớp, flip-flop hoặc L2E, trả lớp. Cạnh cuối cùng có thể gặp <b>parity cạnh</b> (xem phần Trường hợp đặc biệt). ')
-        + '<b>Cách đọc hình:</b> chỉ các mảnh của 2 cạnh đang ghép có màu đầy đủ. Mọi mô tả tình huống và cách làm đều được sinh từ mô phỏng nên khớp đúng hình.' },
-      [id + '/f2l']: cfop('f2l', 'Cross làm bằng trực giác như 3×3.'),
-      [id + '/oll']: cfop('oll', N % 2 ? '5×5 không có parity: mọi hình mặt trên đều là một trong 57 OLL.' : 'Nếu mặt trên có số cạnh vàng LẺ (1 hoặc 3) thì đó là <b>parity OLL</b> — xem phần Trường hợp đặc biệt ở cuối trang.'),
-      [id + '/pll']: cfop('pll', N % 2 ? '5×5 không có parity: mọi tầng trên đều là một trong 21 PLL.' : 'Nếu chỉ có 2 cạnh đổi chỗ (không giống PLL nào) thì đó là <b>parity PLL</b> — xem phần Trường hợp đặc biệt ở cuối trang.')
-    });
-        SPECIAL_DESC[id + '/edges'] = 'Parity cạnh 5×5 — chỉ gặp ở cạnh cuối cùng khi ghép cạnh: 2 cánh bị lật so với cạnh giữa, hoặc 2 cạnh đối diện tráo cánh cho nhau. L2E không giải được.';
-    SPECIAL_DESC[id + '/oll'] = 'Parity OLL — chỉ có trên 4×4: đúng 1 cạnh bị lật (số cạnh vàng lẻ). Không có OLL 3×3 nào giải được.';
-    SPECIAL_DESC[id + '/pll'] = 'Parity PLL — chỉ có trên 4×4: chỉ 2 cạnh đổi chỗ. Không có PLL 3×3 nào giải được.';
-    return { id, name: nm, N, icon: N === 4 ? '🟦' : '🟪', desc: N % 2 ? 'Thu gọn về 3×3 · tâm chéo + chữ thập · không parity' : 'Thu gọn về 3×3 · tâm · ghép cạnh · parity',
-      sections: [['intro', 'Phương pháp', '📘'], ['centers', 'Tâm', '🎯'], ['edges', 'Ghép cạnh', '🔗'], ['f2l', 'F2L', '🧩'], ['oll', 'OLL', '🟨'], ['pll', 'PLL', '🔄']] };
-  }
   const PUZZLES = [
-    { id: '3x3', name: '3×3', N: 3, icon: '🧊', desc: 'CFOP, Roux + COLL, ZBLL, Winter Variation',
+    { id: '3x3', name: '3×3', N: 3, icon: '🧊', desc: 'CFOP, COLL, ZBLL, Winter Variation',
       sections: [['learn', 'Học từ đầu', '🎓'], ['notation', 'Ký hiệu', '📖'], ['f2l', 'F2L', '🧩'], ['oll', 'OLL', '🟨'], ['pll', 'PLL', '🔄'], ['coll', 'COLL', '🔶'], ['zbll', 'ZBLL', '🧠'], ['wv', 'Winter Variation', '❄️'], ['smart', 'Smart Cube', '📡'], ['solve', 'Giải khối của bạn', '🛠️'], ['practice', 'Luyện tập', '🎯'], ['exam', 'Kiểm tra', '📝']] },
-    ...Object.keys(window.BigData).map(Number).sort((a, b) => a - b).map(bigPuzzle)
   ];
   const setKeyOf = (pz, sec) => (pz.id === '3x3' ? sec : pz.id + '/' + sec);
-  // tiến độ của cả một loại khối = tổng các mục có danh sách công thức
-  const pzProgress = pz => {
-    let n = 0, total = 0;
-    for (const [sec] of pz.sections) { const k = pz.id === '3x3' && sec === 'learn' ? 'learn' : setKeyOf(pz, sec); if (k === 'learn' || SETS[k]) { const p = progress(k); n += p.n; total += p.total; } }
-    return { n, total, pct: total ? Math.round(n * 100 / total) : 0 };
-  };
   const ITEM_MAP = new Map();
   for (const k in SETS) for (const it of SETS[k]) ITEM_MAP.set(it.key, { it, list: SETS[k] });
   for (const k in SPECIAL) for (const it of SPECIAL[k]) ITEM_MAP.set(it.key, { it, list: SPECIAL[k] });
@@ -377,12 +282,10 @@
     for (let i = 0; i < activePlayers.length; i++) activePlayers[i].destroy();
     activePlayers = []; notationPlayer = null;
   };
-  try { curPz = PUZZLES.find(p => p.id === localStorage.getItem('rubik-puzzle')) || curPz; } catch (e) { /* bỏ qua */ }
-  const lastSec = {};
   const SHORT = { wv: 'WV', learn: 'Học', notation: 'Ký hiệu', smart: 'Smart', solve: 'Giải', practice: 'Luyện', exam: 'Kiểm tra', intro: 'Cách giải', centers: 'Tâm', edges: 'Cạnh' };
   const cfop = ['f2l','oll','pll','coll','zbll','wv'];
-  PUZZLES[0].sections.splice(2, 0, ['cfop','CFOP','🧩'], ['roux','Roux','🧱']);
-  const PAGES_3 = { cfop: renderCFOP, roux: renderRoux, learn: renderLearn, notation: renderNotation, smart: renderSmart, practice: renderPractice, solve: renderSolve, exam: renderExam };
+  PUZZLES[0].sections.splice(2, 0, ['cfop','CFOP','🧩']);
+  const PAGES_3 = { cfop: renderCFOP, learn: renderLearn, notation: renderNotation, smart: renderSmart, practice: renderPractice, solve: renderSolve, exam: renderExam };
 
   function renderCFOP() {
     const cards = cfop.map(k => {
@@ -394,122 +297,14 @@
       ${cards.slice(0,3).join('')}<h2>Mở rộng</h2>${cards.slice(3).join('')}`;
   }
 
-  const rouxSets = window.RouxCases(C, window.ZBLLData);
-  for (const list of Object.values(rouxSets)) for (const it of list) ITEM_MAP.set(it.key,{it,list});
-  const rouxGuide = {
-    fb: ['FB','Dựng khối trái','Ghép 1 cạnh đáy và 2 cặp góc–cạnh thành khối 1×2×3.',[
-      ['Tìm cạnh trắng–đỏ','Đặt tâm đỏ bên trái. Tìm cạnh trắng–đỏ, bỏ qua các góc. Nếu cạnh ở tầng trên với trắng hướng lên, căn U cho nó ở UL rồi xoay L2. Nếu trắng quay ngang, đưa cạnh về UF hoặc UB rồi dùng M hoặc M′ để đổi hướng.'],
-      ['Ghép cặp sau','Tìm góc trắng–đỏ–xanh dương và cạnh đỏ–xanh dương. Hãy hình dung chúng nằm sát nhau với hai ô đỏ cùng hướng. Mở rãnh sau bằng L, dùng U để đưa cặp vào đường xoay, trả L′. Nếu cặp ghép ngược, tách bằng một lần mở rãnh, xoay U rồi đóng lại.'],
-      ['Chèn cặp trước','Tìm góc trắng–đỏ–xanh lá và cạnh đỏ–xanh lá. Nếu cạnh bị kẹt ở DF hoặc DB, dùng M để đưa lên trên. Thử cụm L′ U′ L trên thẻ đầu tiên của nhóm cặp trước. Khi đóng rãnh, kiểm tra cạnh đáy đã trở về DL.'],
-      ['Tự kiểm tra','Hai hàng dưới bên trái phải có sáu ô đỏ. Mặt trước có hai ô xanh lá liền nhau ở cột trái, phía sau là xanh dương, dưới đáy là ba ô trắng. Nếu mặt đỏ đúng nhưng phía sau sai, kiểm tra xem có ghép nhầm hai góc trắng hay không.']
-    ]],
-    sb: ['SB','Dựng khối phải','Giữ nguyên khối trái và tận dụng lát giữa còn tự do.',[
-      ['Bảo vệ khối trái','Giữ đỏ ở trái. Thử U, R và M rồi đảo ngược từng nước. Cả ba đều để nguyên sáu mảnh của khối trái. Tránh xoay riêng F, B hoặc D khi chưa có cách trả khối.'],
-      ['Đặt cạnh trắng–cam','Đưa cạnh trắng–cam về DR. Nếu cạnh ở UB và trắng hướng lên, dùng U để căn sang UR theo góc nhìn từ trên rồi R2. Khi cạnh ở dưới lát giữa, dùng M hoặc M′ để đưa lên trước.'],
-      ['Chèn từng cặp','Ghép trắng–cam–xanh dương với cam–xanh dương ở sau bằng cụm R′ U R hoặc R′ U′ R. Tiếp theo, tìm cặp xanh lá ở trước. R U R′ mở và đóng rãnh trước mà không làm hỏng cặp sau khi thực hiện xong.'],
-      ['Đọc trước khi xoay','Tạm dừng sau mỗi cụm ba nước và tìm mảnh tiếp theo. Nếu tâm trên bị đổi màu do M, hãy dựa vào tâm đỏ, cam và hai khối để xác định hướng. Hai cột bên của mặt trước phải đúng màu, cột giữa còn tự do.']
-    ]],
-    cmll: ['CMLL','Giải bốn góc trên','Nhận dạng theo hướng ô vàng, rồi so màu hai góc trên từng mặt bên.',[
-      ['Chọn nhóm theo số góc vàng trên U','4 góc là O. Với 2 góc, nếu chúng nằm chéo thì chọn L. Nếu đứng cạnh nhau, hai ô vàng còn lại cùng nhìn về một mặt là U, nhìn về hai phía đối diện là T. Với 0 góc, hai cặp vàng đối diện là H, một cặp và hai ô rời là Pi.'],
-      ['Phân biệt Sune và Anti-Sune','Khi chỉ một góc vàng ngửa lên, căn góc đó về trước trái. Nhìn góc trước phải. Nếu vàng hướng về trước thì chọn Sune, nếu vàng quay sang phải thì chọn Anti-Sune.'],
-      ['Đọc sơ đồ từ trên','Cạnh dưới hình là mặt trước. Các ô xám không cần xét. Đọc hướng vàng theo thứ tự trước trái, trước phải, sau phải, sau trái. So các cặp màu trùng nhau, đối nhau hoặc kề nhau trên bốn mặt bên. Có thể xoay U để khớp hình.'],
-      ['Cách học hai lượt','Lúc đầu, chọn một thẻ cho mỗi hình vàng để làm vàng cả bốn góc. Sau đó dùng nhóm O. Nếu có một cặp góc cùng màu trên một mặt bên, đặt cặp đó bên trái và thử O 1. Nếu không có cặp nào, dùng O 2. Căn U cuối cùng. Khi đã quen, nhận dạng cả màu bên để giải trong một lượt.'],
-      ['Từ 2 lượt đến 42 trường hợp','Bộ này dùng hai hoán vị góc và 40 công thức COLL có thể dùng cho CMLL. Chúng giữ hai khối. Trên khối thật, các cạnh có thể khác hình. Chỉ chuyển sang LSE khi hai góc mỗi bên khớp màu với nhau và với khối dưới sau khi căn U.']
-    ]],
-    lse: ['LSE','Sáu cạnh cuối','Dùng U và M để giải sáu cạnh cùng các tâm còn lại.',[
-      ['4a · Đếm cạnh sai hướng','Kiểm tra UF, UL, UB, UR ở trên và DF, DB ở dưới. Một cạnh sai khi ô trắng hoặc vàng quay ngang. Số cạnh sai chỉ có thể là 0, 2, 4 hoặc 6. Ví dụ, nếu UF, UB, DF và DB đều sai, một nước M sẽ đổi hướng cả bốn.'],
-      ['Đọc thẻ EO','Chọn nhóm theo số cạnh sai rồi tìm đúng các vị trí ghi trên thẻ. U đổi vị trí bốn cạnh trên. M hoặc M′ đổi hướng bốn cạnh trong lát giữa, M2 giữ hướng. Sau khi giải hướng cạnh, căn U sao cho bốn góc khớp hai khối.'],
-      ['4b · Đưa hai cạnh bên về chỗ','Tìm vàng–đỏ và vàng–cam. Tên thẻ cho biết vị trí hiện tại của cạnh cần về UL và UR. Nếu cả hai đã đúng, bỏ qua bước này. M2 chuyển hai cạnh trên xuống dưới và ngược lại. Cụm M U2 M′ đổi vị trí một số cạnh nhưng khôi phục hướng của chúng.'],
-      ['4c · Đọc bốn cạnh cuối','Giữ nguyên hướng cầm, kiểm tra tâm trên vàng hay trắng. Đọc lần lượt UF, UB, DF, DB và gọi tên đích của từng cạnh theo hai màu. Vàng–xanh lá về UF, vàng–xanh dương về UB, trắng–xanh lá về DF, trắng–xanh dương về DB. Ghép dãy đích với tiêu đề thẻ.'],
-      ['Ví dụ và lỗi thường gặp','Nếu tâm trên trắng và thứ tự đích là DB DF UB UF, dùng M2. Nếu còn hai cạnh bên sai sau 4c, quay lại 4b và kiểm tra góc đã căn chưa. Các thẻ 4a và 4b chỉ đảm bảo mục tiêu của bước đang học khi áp dụng cho khối khác.']
-    ]]
-  };
-  function renderRoux() {
-    const keys=Object.keys(rouxGuide), k=keys.includes(routeQuery)?routeQuery:null;
-    const score=list=>list.filter(it=>learned.has(it.key)).length;
-    const head='<h1>Roux</h1><p class="lead">Vàng trên · Xanh lá trước · Đỏ trái · Cam phải</p>';
-    const legend='<details class="box rx-guide"><summary>Ký hiệu và cách cầm khối</summary><p>U trên, D dưới, L trái, R phải, F trước, B sau. UF là cạnh trên–trước, DLF là góc dưới–trái–trước. M là lát giữa L và R, xoay cùng chiều L, đưa tâm trên về trước. Dấu ′ đảo chiều, số 2 là nửa vòng. Luôn giữ hướng khối theo hai mặt bên dù tâm giữa di chuyển.</p><a class="btn sm" href="#/notation">Xem ký hiệu</a></details>';
-    if(!k){
-      const all=keys.flatMap(id=>rouxSets[id]);
-      view.innerHTML=head+'<div class="sec-h"><h2>Lộ trình 4 bước</h2><span class="pill" id="rx-total"></span></div><div id="rx-path"></div>'+legend+
-        '<h2>Giải mẫu từ đầu đến cuối</h2><div class="box rx-guide"><p>Từ khối đã giải, xáo một lần bằng dãy dưới đây. Mở bước 1 và bấm “Sau” để tiếp tục trên cùng tình huống. Hãy thử đoán vị trí mảnh tiếp theo trước khi chạy.</p><code>'+rouxSets.demo[0].setup+'</code><div class="toolbar" id="rx-demo"></div></div>';
-      function refresh(){
-        $('#rx-total').textContent=score(all)+'/'+all.length+' đã thuộc';
-        $('#rx-path').innerHTML=keys.map((id,i)=>{
-          const [short,title,note]=rouxGuide[id],list=rouxSets[id],n=score(list);
-          return `<a class="method-row" href="#/roux?${id}"><b>${i+1} · ${short}</b><span><b>${title}</b><br>${note}</span><small>${n}/${list.length}</small><progress value="${n}" max="${list.length}"></progress></a>`;
-        }).join('');
-      }
-      refresh();
-      rouxSets.demo.forEach((it,i)=>{
-        const b=el(`<button class="btn sm">${i+1}. ${it.title}</button>`);
-        b.onclick=()=>openDetail(it,rouxSets.demo);
-        $('#rx-demo').appendChild(b);
-      });
-      return;
-    }
-    const [short,title,note,lessons]=rouxGuide[k], list=rouxSets[k];
-    const groups=[...new Set(list.map(it=>it.group))];
-    view.innerHTML=`<div class="toolbar"><a class="btn sm" href="#/roux">← Roux</a>${keys.map(id=>`<a class="btn sm ${id===k?'pri':''}" href="#/roux?${id}">${rouxGuide[id][0]}</a>`).join('')}</div>
-      <div class="sec-h"><h1>${short} · ${title}</h1><span class="pill" id="rx-score"></span></div><p class="lead">${note}</p>
-      <div class="box rx-guide">${lessons.map(([t,p],i)=>`<details ${i===0?'open':''}><summary>${i+1}. ${t}</summary><p>${p}</p></details>`).join('')}</div>${legend}
-      <h2>Luyện nhận dạng</h2><p class="lead">Chọn thẻ để xem cách nhận dạng, công thức đảo và mô phỏng từng nước. ${k==='fb'||k==='sb'?'Các thẻ là bài tập độc lập. Những mảnh ngoài mục tiêu có thể khác trên khối của bạn.':''}</p>
-      <div class="toolbar"><input type="search" id="rx-q" placeholder="Tìm tên, vị trí, công thức…" aria-label="Tìm bài Roux"><button class="btn sm" id="rx-new">Chưa thuộc</button><button class="btn sm" id="rx-hide">Ẩn công thức</button><button class="btn sm" id="rx-random">Ôn ngẫu nhiên</button></div>
-      <div class="toolbar" id="rx-groups"></div><div id="rx-results"></div>`;
-    let group='',onlyNew=false,hide=false,shown=[];
-    const norm=s=>s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/đ/g,'d').replace(/[’′]/g,"'");
-    function edgeStrip(state){
-      const positions=[...C.EDGE_SLOTS,[0,-1,1],[0,-1,-1]];
-      return '<span class="rx-edges">'+positions.map((p,i)=>{
-        const colors=state.filter(s=>C.eq(s.p,p)).sort((a,b)=>Math.abs(b.n[1])-Math.abs(a.n[1]));
-        return '<span>'+['UF','UL','UB','UR','DF','DB'][i]+colors.map(s=>'<i style="background:'+C.FACE_COLORS[s.c]+'"></i>').join('')+'</span>';
-      }).join('')+'</span>';
-    }
-    if(k==='lse')$('#rx-results').insertAdjacentHTML('beforebegin','<p class="lead">Dải màu dưới mỗi khối cho biết sáu cạnh. Hàng đầu là ô trên mặt U hoặc D, hàng sau là ô quay ngang.</p>');
-    function draw(){
-      const q=norm($('#rx-q').value.trim());
-      $('#rx-score').textContent=score(list)+'/'+list.length+' đã thuộc';
-      $('#rx-groups').replaceChildren();
-      for(const g of ['',...groups]){
-        const subset=g?list.filter(it=>it.group===g):list;
-        const b=el(`<button class="chip ${g===group?'on':''}">${g||'Tất cả'} · ${score(subset)}/${subset.length}</button>`);
-        b.onclick=()=>{group=g;draw();};
-        $('#rx-groups').appendChild(b);
-      }
-      shown=list.filter(it=>(!group||it.group===group)&&(!onlyNew||!learned.has(it.key))&&norm([it.title,it.alg,it.desc,it.group,it.hint].join(' ')).includes(q));
-      const target=$('#rx-results');
-      target.innerHTML=shown.length?'':'<p class="lead">Không còn bài phù hợp. Hãy đổi nhóm hoặc bỏ bộ lọc.</p>';
-      $('#rx-random').disabled=!shown.length;
-      for(const g of groups){
-        const items=shown.filter(it=>it.group===g);
-        if(!items.length)continue;
-        const grid=el('<div class="grid rx-grid"></div>');
-        target.append(el('<h3>'+g+'</h3>'),grid);
-        for(const it of items){
-          const done=learned.has(it.key);
-          const card=el(`<button class="rx-card ${done?'rx-done':''}"><div>${k==='cmll'?R.topViewSVG(it.state,'cmll'):'<canvas></canvas>'}</div><b>${done?'✓ ':''}${it.title}</b><small>${it.hint||it.group}</small><code>${hide?'Xem đáp án':it.alg}</code></button>`);
-          grid.appendChild(card);
-          if(k==='lse')card.querySelector('b').insertAdjacentHTML('beforebegin',edgeStrip(it.state));
-          if(k!=='cmll')R.renderCubeThumb(card.querySelector('canvas'),it.state,148,124,it.slot?R.f2lColorFor(it.slot):undefined,it.yaw);
-          card.onclick=()=>openDetail(it,shown,draw);
-        }
-      }
-    }
-    $('#rx-q').oninput=draw;
-    $('#rx-new').onclick=e=>{onlyNew=!onlyNew;e.currentTarget.classList.toggle('on',onlyNew);draw();};
-    $('#rx-hide').onclick=e=>{hide=!hide;e.currentTarget.textContent=hide?'Hiện công thức':'Ẩn công thức';draw();};
-    $('#rx-random').onclick=()=>openDetail(shown[Math.floor(Math.random()*shown.length)],shown,draw);
-    draw();
-  }
   function updateNav() {
     const side = $('.side'), sy = side ? side.scrollTop : 0;
-    $('#pzsw').innerHTML = PUZZLES.map(p => `<a href="#/${p.id}/${lastSec[p.id] || p.sections[0][0]}" class="${p === curPz && !['home', 'timer', 'print', 'settings'].includes(currentRoute) ? 'on' : p === curPz ? 'cur' : ''}" title="${esc(p.desc)}">${p.name}</a>`).join('');
     const link = (href, on, ic, t, short, key) => {
       const hasP = !!key, pr = hasP && progress(key);
       return `<a href="${href}" class="${on ? 'on' : ''}"><span class="ic">${glyph(href.split('/').at(-1))}</span><span class="lb">${t}</span><span class="lbs">${short || t}</span>${hasP ? ` <small class="cnt" style="margin-left:auto;opacity:.7">${pr.n}/${pr.total}</small><span class="pg"><i style="width:${pr.pct}%"></i></span>` : ''}</a>`;
     };
     $('#tabs').innerHTML = link('#/home', currentRoute === 'home', '🏠', 'Trang chủ', 'Trang chủ') + link('#/timer', currentRoute === 'timer', '⏱️', 'Bấm giờ', 'Bấm giờ') + link('#/print', currentRoute === 'print', '🖨️', 'In / Xuất PDF', 'In PDF') +
-      `<div class="navh">Khối ${curPz.name}</div>` +
+      `<div class="navh">Học và luyện tập</div>` +
       curPz.sections.map(([sec, t, ic]) => {
         if (curPz.id === '3x3' && cfop.includes(sec)) return '';
         if (sec === 'cfop') return link('#/3x3/cfop', currentRoute === '3x3/cfop' || cfop.some(k => currentRoute === '3x3/' + k), ic, t);
@@ -518,7 +313,7 @@
       }).join('') + link('#/settings',currentRoute==='settings','','Cài đặt','Cài đặt');
     if (side) side.scrollTop = sy;
     const tabs=$('#tabs');
-    const primary=curPz.id==='3x3'?['home','timer','smart','practice']:['home','timer','intro','centers'];
+    const primary=['home','timer','smart','practice'];
     const on=tabs.querySelector('a.on');
     if(on){
       on.setAttribute('aria-current','page');
@@ -551,16 +346,11 @@
     if (timerW) { timerW.destroy(); timerW = null; }
     const [path, qs] = (location.hash.replace(/^#\/?/, '') || 'home').split('?'); routeQuery = qs;
     let [a, b] = path.split('/'), pz = PUZZLES.find(p => p.id === a), sec = b;
-    if (!pz) { // đường dẫn cũ: #/f2l, #/learn… thuộc 3×3; #/b4, #/b5 là 4×4, 5×5
-      const old = { b4: '4x4', b5: '5x5' }[a];
-      if (old) { pz = PUZZLES.find(p => p.id === old); sec = 'intro'; }
-      else if (PUZZLES[0].sections.some(x => x[0] === a)) { pz = PUZZLES[0]; sec = a; }
-    }
+    if(!pz&&PUZZLES[0].sections.some(x=>x[0]===a)){pz=PUZZLES[0];sec=a;}
     if (pz && !pz.sections.some(x => x[0] === sec)) sec = pz.sections[0][0];
     if (!pz) { currentRoute = ['timer','print','settings'].includes(a) ? a : 'home'; }
     else {
-      curPz = pz; lastSec[pz.id] = sec; currentRoute = pz.id + '/' + sec;
-      try { localStorage.setItem('rubik-puzzle', pz.id); } catch (e) { /* bỏ qua */ }
+      curPz = pz; currentRoute = pz.id + '/' + sec;
     }
     view.dataset.page=currentRoute.split('/').at(-1);
     updateNav();
@@ -584,7 +374,6 @@
       learn:'M2 9 12 4l10 5-10 5ZM6 11v6q6 5 12 0v-6m4-2v7',
       notation:'M12 6q-4-3-10-1v14q6-2 10 1 4-3 10-1V5q-6-2-10 1v14',
       cfop:'M3 3h7v7H3ZM14 3h7v7h-7ZM3 14h7v7H3Zm11 0h7v7h-7Z',
-      roux:'M3 4h7v16H3Zm11 0h7v7h-7Zm0 11h7v5h-7Z',
       smart:'M2 12h4l4-9 4 18 4-9h4',
       practice:'M3 12a9 9 0 1 0 18 0 9 9 0 1 0-18 0M8 12a4 4 0 1 0 8 0 4 4 0 1 0-8 0M12 12l9-9m-4 0v4h4',
       exam:'M9 4H5v17h14V4h-4M9 2h6v5H9Zm0 12 2 2 5-5',
@@ -608,11 +397,10 @@
       <path fill="#c5fff4" d="M65 43q1 14 14 15-13 1-14 15-1-14-14-15 13-1 14-15M304 160q1 19 19 20-18 1-19 20-1-19-19-20 18-1 19-20"/><circle cx="326" cy="51" r="5" fill="#ffde73"/></svg>`;
   }
   function dashboard(){
-    const big=curPz.id!=='3x3';
-    const groups=big?['centers','edges','pll']:['f2l','oll','pll'];
-    return `<section class="cover">${coverCube()}<div><div class="overline">RUBIK ACADEMY</div>
-      <h1>Luyện xoay ${curPz.name}</h1>
-      <div class="launch"><a href="${big?'#/'+curPz.id+'/intro':'#/3x3/practice'}">${big?'Học phương pháp':'Luyện tập'} ${glyph('arrow')}</a><a href="#/3x3/smart">${glyph('smart')} Smart Cube</a></div>
+    const groups=['f2l','oll','pll'];
+    return `<section class="cover">${coverCube()}<div><div class="overline">CROSS · F2L · OLL · PLL</div>
+      <h1>Luyện giải 3×3</h1>
+      <div class="launch"><a href="#/3x3/practice">Luyện tập ${glyph('arrow')}</a><a href="#/3x3/smart">${glyph('smart')} Smart Cube</a></div>
     </div></section><div class="tracks">${groups.map((g,i)=>{
       const key=setKeyOf(curPz,g),p=progress(key);
       return `<a href="#/${curPz.id}/${g}" style="--tone:${['#64ebcc','#ffd270','#b7a0ff'][i]}"><span class="dial" style="--fill:${p.pct}%">${p.pct}<small>%</small></span><span><b>${curPz.sections.find(s=>s[0]===g)[1]}</b><small>${p.n} / ${p.total} đã học</small></span>${glyph('arrow')}</a>`;
@@ -673,6 +461,11 @@
   function renderTimer() {
     view.innerHTML = '<section id="timerw"></section>';
     timerW = window.Timer.mount($('#timerw'), { full: true });
+    if(routeQuery==='cfop'&&window.SmartCube.status.connected){
+      const arm=$('#tmscarm');
+      if(arm&&!arm.hidden)arm.click();
+      history.replaceState(null,'','#/timer');
+    }
   }
 
   // tìm mục theo key trong mọi bộ công thức (O(1) qua ITEM_MAP)
@@ -1158,8 +951,8 @@
     const mergeStream = () => stats.turns(interpreted?N.fixed(events):SC.history,mergeMoves);
 
     view.innerHTML = `
-      <div class="sec-h"><div><h1>Smart Cube</h1><p class="lead" style="margin:0">Theo dõi từng nước xoay, nhận diện công thức và luyện theo từng bước.</p></div></div>
-      <div class="sc-conn"><button class="btn pri" id="scconn">Kết nối Smart Cube</button><div class="sc-err" role="alert" id="scerr"></div></div>
+      <div class="sec-h"><div><h1>Smart Cube</h1><p class="lead" style="margin:0">Xáo khối trước khi chọn Bấm giờ CFOP. Đồng hồ chạy từ nước đầu tiên và dừng khi giải xong.</p></div></div>
+      <div class="sc-conn"><button class="btn pri" id="scconn">Kết nối Smart Cube</button><a hidden id="sc-cfop" class="btn pri" href="#/timer?cfop">Bấm giờ CFOP</a><div class="sc-err" role="alert" id="scerr"></div></div>
       <div class="detail sc-layout">
         <div class="stage">
           <canvas id="sccv"></canvas>
@@ -1228,6 +1021,7 @@
 
     function updateStatus() {
       const st = SC.status;
+      $('#sc-cfop').hidden=!st.connected;
       const btn = $('#scconn');
       btn.textContent = st.connected ? 'Ngắt kết nối' : st.connecting ? 'Đang kết nối…' : 'Kết nối Smart Cube';
       btn.classList.toggle('pri', !st.connected);
@@ -1276,7 +1070,7 @@
       combo=[];comboEnd.disabled=true;comboStatus.textContent='';
       if(!data.length)return;
       const alg=stats.turns(data,mergeMoves).map(r=>r.move).join(' ');
-      identifyCombo??=window.ComboMatcher.create(SETS,rouxSets);
+      identifyCombo??=window.ComboMatcher.create(SETS);
       const match=identifyCombo(alg);
       const row=el(`<div class="combo-row"><small>#${++comboNo}</small><div><b>${esc(match?.label||'Chưa nhận diện')}</b>${match?.equivalent?' <small>· cùng trường hợp</small>':''}<code>${esc(alg)}</code></div>${match?.item?'<button class="btn sm">Xem thẻ</button>':''}</div>`);
       if(match?.item)row.querySelector('button').onclick=()=>openDetail(match.item,[match.item]);
@@ -1502,7 +1296,7 @@
         } else {
           grid.innerHTML = `<div class="grid">${items.map(cardHTML).join('')}</div>`;
         }
-        // chỉ vẽ canvas 3D khi thẻ sắp vào vùng nhìn (giảm giật rõ rệt cho F2L / WV / 4×4 / 5×5)
+        // chỉ vẽ canvas 3D khi thẻ sắp vào vùng nhìn (giảm giật rõ rệt cho F2L / WV)
         const cvCards = grid.querySelectorAll('.card[data-cv]');
         if (cvCards.length) {
           if (typeof IntersectionObserver !== 'undefined') {
@@ -1695,7 +1489,7 @@
       if (!player.total) { $('#stepinfo').textContent = it.impossible ? 'Kéo để xoay xem khối từ mọi phía' : ''; bplay.textContent = '▶ Chạy'; return; }
       $('#stepinfo').textContent = `Bước ${player.index}/${player.total}` + (player.index === 0 ? ' — trạng thái ban đầu của tình huống' : player.index === player.total ? ' — hoàn thành!' : '');
     };
-    player = new R.Player(canvas, { size: it.N ? 380 : 340, yaw: hasGray ? yawOf() : it.yaw, colorFn: hasGray ? grayFn : undefined, onChange: upd, engine: it.N ? BCUBE.make(it.N) : undefined, N: it.N });
+    player = new R.Player(canvas, { size: it.N ? 380 : 340, yaw: hasGray ? yawOf() : it.yaw, colorFn: hasGray ? grayFn : undefined, onChange: upd });
     player.load(it.state, it.play);
     const P = player;
     const trainerBox = sheet.querySelector('.case-trainer');

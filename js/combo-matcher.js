@@ -20,7 +20,7 @@
     }
     return out.join(' ');
   }
-  function create(sets,roux){
+  function create(sets){
     const exact=new Map(),oll=new Map(),pll=new Map(),pairs=new Map();
     const fixed=new Map();
     function add(alg,label,item){
@@ -56,9 +56,6 @@
       add(it.play,it.title,it);
       for(const alg of it.alts||[])add(alg,it.title,it);
       for(const v of it.variants||[])add(v.play,it.title,it);
-    }
-    for(const k of ['cmll','lse','fb','sb'])for(const it of roux[k]){
-      if(C.tokens(it.alg).length>=3)add(it.alg,'Roux · '+it.title,it);
     }
     for(const [key,match] of fixed)if(!exact.has(key))exact.set(key,match);
     return function identify(alg){

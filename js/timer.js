@@ -2,22 +2,19 @@
    Lưu mọi lượt giải (thời gian, phạt, xáo trộn, ngày giờ) trong localStorage của thiết bị. */
 (function (root) {
   'use strict';
-  const C = root.Cube, R = root.Render, BC = root.BigCube;
+  const C = root.Cube, R = root.Render;
   const KEY = 'rubik-timer-v1', HOLD_MS = 300;
-  const PUZ = { '3x3': { N: 3, len: 20 }, '4x4': { N: 4, len: 40 }, '5x5': { N: 5, len: 60 } };
   const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 
   /* ---------- dữ liệu ---------- */
-  const db = (() => { try { const o = JSON.parse(localStorage.getItem(KEY) || '{}'); return { solves: Array.isArray(o.solves) ? o.solves : [], insp: !!o.insp, pz: PUZ[o.pz] ? o.pz : '3x3', sm: !!o.sm, smDev: o.smDev || '', scAuto: o.scAuto !== false }; } catch (e) { return { solves: [], insp: false, pz: '3x3', sm: false, smDev: '', scAuto: true }; } })();
+  const db = (() => { try { const o = JSON.parse(localStorage.getItem(KEY) || '{}'); return { solves: Array.isArray(o.solves) ? o.solves : [], insp: !!o.insp, pz: '3x3', sm: !!o.sm, smDev: o.smDev || '', scAuto: o.scAuto !== false }; } catch (e) { return { solves: [], insp: false, pz: '3x3', sm: false, smDev: '', scAuto: true }; } })();
   const save = () => { try { localStorage.setItem(KEY, JSON.stringify(db)); } catch (e) { /* bỏ qua */ } };
 
   /* ---------- xáo trộn (WCA notation, random-move) ---------- */
   const AX = { U: 0, D: 0, R: 1, L: 1, F: 2, B: 2 };
   function scramble(pz) {
-    const { N, len } = PUZ[pz];
+    const len=20;
     const bases = ['U', 'D', 'R', 'L', 'F', 'B'];
-    if (N === 4) bases.push('Uw', 'Rw', 'Fw');
-    if (N >= 5) bases.push('Uw', 'Dw', 'Rw', 'Lw', 'Fw', 'Bw');
     const out = []; let run = []; // các nước liên tiếp cùng trục
     while (out.length < len) {
       const b = bases[Math.floor(Math.random() * bases.length)], ax = AX[b[0]];
@@ -26,7 +23,7 @@
     }
     return out.join(' ');
   }
-  const stateOf = (pz, scr) => PUZ[pz].N === 3 ? C.applyAlg(C.solved(), scr) : (() => { const B = BC.make(PUZ[pz].N); return B.applyAlg(B.solved(), scr); })();
+  const stateOf = (_,scr) => C.applyAlg(C.solved(),scr);
 
   /* ---------- thống kê ---------- */
   const val = s => s.p === -1 ? Infinity : s.t + (s.p || 0);
@@ -72,7 +69,6 @@
     el.innerHTML = `<div class="tm ${full ? 'tm-full' : ''}">
       <div class="tm-head">
         <h2 class="tm-title">Bấm giờ</h2>
-        <div class="tm-pz">${Object.keys(PUZ).map(k => `<button data-pz="${k}">${k.replace('x', '×')}</button>`).join('')}</div>
         <label class="tm-opt"><input type="checkbox" id="tminsp"> Quan sát 15s</label>
         <div class="tm-hw">
           ${root.Stackmat ? '<button class="btn sm tm-smbtn" id="tmsm" title="Dùng timer SpeedStacks (G5, G4, Pro…) cắm dây vào cổng micro / line-in">Speed Stack</button>' : ''}
@@ -88,7 +84,7 @@
         <button class="btn sm" id="tmbtdc">Ngắt kết nối</button></div>
       <div class="tm-smbar" id="tmscbar" hidden><span class="tm-smst" id="tmscst"></span>
         <label><input type="checkbox" id="tmscauto"> Tự bấm giờ khi xoay</label>
-        <button class="btn sm" id="tmscarm" title="Chờ nước xoay đầu tiên trên Smart Cube để tự động bắt đầu đếm giờ">▶ Chờ xoay</button>
+        <button class="btn sm" id="tmscarm" title="Chờ nước xoay đầu tiên trên Smart Cube để tự động bắt đầu đếm giờ">Chờ xoay · CFOP</button>
         <button class="btn sm" id="tmscsync" title="Đặt trạng thái khối ảo về đã giải">↺ Đã giải</button>
         <a class="btn sm" href="#/3x3/smart" style="text-decoration:none">🧊 Mở Smart Cube</a>
         <button class="btn sm" id="tmscdc">Ngắt</button></div>
@@ -102,6 +98,7 @@
         </div>
         <div class="tm-preview" id="tmprev" title="Khối sau khi xáo trộn (mặt trước và mặt sau)"><canvas id="tmcv1"></canvas><canvas id="tmcv2"></canvas></div>
       </div>
+      <div id="cfop-report" aria-live="polite"></div>
       <div class="tm-stats" id="tmstats"></div>
       <div class="tm-hist" id="tmhist"></div>
     </div>`;
@@ -124,7 +121,6 @@
 
     function drawScr() {
       $('#tmscr').textContent = scr;
-      el.querySelectorAll('[data-pz]').forEach(b => b.classList.toggle('on', b.dataset.pz === db.pz));
       drawPreview();
     }
     function drawPreview() {
@@ -132,7 +128,7 @@
       const prevEl = $('#tmprev');
       if (prevEl) prevEl.title = liveCube ? 'Smart Cube trực tiếp (mặt trước và mặt sau)' : 'Khối sau khi xáo trộn (mặt trước và mặt sau)';
       const st = liveCube ? SC.state : stateOf(db.pz, scr);
-      const N = PUZ[db.pz].N, D = Math.PI / 180;
+      const N = 3, D = Math.PI / 180;
       const colorFn = liveCube && SC.status.orient === 'wca' ? s => SC.WCA_COLORS[s.c] : undefined;
       [['#tmcv1', -38, 30], ['#tmcv2', 142, -30]].forEach(([id, yaw, pitch]) => {
         const cv = $(id); if (!cv) return;
@@ -142,12 +138,12 @@
     }
     function newScr() { scr = scramble(db.pz); drawScr(); }
     $('#tmnext').onclick = () => { if (phase === 'idle') newScr(); };
-    el.querySelectorAll('[data-pz]').forEach(b => b.onclick = () => { if (phase !== 'idle') return; db.pz = b.dataset.pz; save(); sel = null; histLimit = 100; newScr(); drawStats(); scBar(); });
 
     /* --- trạng thái bấm giờ --- */
     const setPhase = p => {
       if (p === phase && pad.dataset.ph === p) return;
       phase = p; pad.dataset.ph = p;
+      if($('#tmscarm'))$('#tmscarm').textContent=p==='scwait'?'Hủy chờ':'Chờ xoay · CFOP';
       document.body.classList.toggle('timing', p === 'running' || p === 'inspect' || p === 'ihold' || p === 'iready');
       setHint();
     };
@@ -179,14 +175,14 @@
       } else if (phase === 'hold') { setPhase('idle'); }
       else if (phase === 'ihold') setPhase('inspect');
     }
-    let solveMoves = [], firstTurnStart=false;
+    let solveMoves = [], firstTurnStart=false, interrupted=false;
     const stats=root.TurnStats;
     function moveSummary(s){
       const n=s.turnCount??s.m.split(' ').length;
       const speed=stats.rate(n,s.t,!!s.firstTurn);
       return n+' nước'+(s.incomplete?' · thiếu dữ liệu':speed?' · '+speed.toFixed(2)+' TPS':'');
     }
-    function start(pen,firstTurn=false) { solveMoves = []; firstTurnStart=firstTurn; inspPen = pen; t0 = performance.now(); setPhase('running'); cancelAnimationFrame(raf); raf = requestAnimationFrame(tick); }
+    function start(pen,firstTurn=false) { interrupted=!!SC?.status.syncWarning; $('#cfop-report').replaceChildren(); solveMoves = []; firstTurnStart=firstTurn; inspPen = pen; t0 = performance.now(); setPhase('running'); cancelAnimationFrame(raf); raf = requestAnimationFrame(tick); }
     function stop(tm) { // tm: thời gian chính xác do Speed Stack / BT Timer gửi về
       const t = typeof tm === 'number' ? tm : Math.round(performance.now() - t0); cancelAnimationFrame(raf);
       const prevBest = Math.min(...list().map(val));
@@ -195,7 +191,8 @@
         s.m = solveMoves.map(r=>r.move).join(' ');
         s.turnCount=stats.turns(solveMoves).length;
         s.firstTurn=firstTurnStart;
-        s.incomplete=!!SC.status.syncWarning;
+        s.incomplete=interrupted||!!SC.status.syncWarning;
+        if(!s.incomplete)s.splits=stats.splits(solveMoves,t,t0,firstTurnStart);
       }
       solveMoves = [];
       db.solves.push(s); save();
@@ -216,7 +213,7 @@
           // chỉ bắt đầu lượt mới khi thấy timer vừa xuất phát (tránh bắt giữa chừng lúc mới cắm dây)
           if (!(prev && 'ACLRI'.includes(prev)) && p.time > 1000) return;
           let pen = 0; if (inInsp()) { const e = (performance.now() - inspT0) / 1000; pen = e >= 17 ? -1 : e >= 15 ? 2000 : 0; }
-          inspPen = pen; smRun = true; setPhase('running'); cancelAnimationFrame(raf); raf = requestAnimationFrame(tick);
+          smRun = true; start(pen);
         }
         t0 = performance.now() - p.time; // đồng bộ lại theo từng gói, hiển thị mượt giữa các gói
         return;
@@ -347,11 +344,11 @@
         if (phase === 'running') {
           solveMoves.push(rec);
           updateScLive();
-          if (db.scAuto && !smOn() && !btOn() && rec.solved) {
+          if ((db.scAuto||firstTurnStart) && !smOn() && !btOn() && rec.solved) {
             stop(firstTurnStart ? Math.round(stats.elapsed(solveMoves[0],rec)) : undefined);
             return;
           }
-        } else if (db.scAuto && !smOn() && !btOn()) {
+        } else if ((db.scAuto||phase==='scwait') && !smOn() && !btOn()) {
           if (phase === 'scwait') {
             start(0,true);
             solveMoves.push(rec);
@@ -361,11 +358,13 @@
             solveMoves.push(rec);
           }
         }
+        if(firstTurnStart&&phase==='running'&&rec.solved&&solveMoves.length===1){stop(0);return;}
         updateScLive();
       }
     }
     if (SC) {
       scOff = SC.on((type, data) => {
+        if(phase==='running'&&(type==='reset'||!SC.status.connected||SC.status.syncWarning))interrupted=true;
         if (type === 'move') onScMove(data);
         else if (type === 'reset') scBar();
         else scBar();
@@ -375,12 +374,14 @@
         if (SC.status.connected || SC.status.connecting) { SC.disconnect(); return; }
         SC.connect();
       };
-      $('#tmscauto').onchange = e => { db.scAuto = e.target.checked; save(); setHint(); e.target.blur(); };
+      $('#tmscauto').onchange = e => { db.scAuto = e.target.checked; if(phase==='scwait')setPhase('idle'); save(); scBar(); e.target.blur(); };
       $('#tmscarm').onclick = e => {
         e.currentTarget.blur();
         if (phase === 'running') return;
-        if (phase === 'scwait') { setPhase('idle'); return; }
+        if (phase === 'scwait') { setPhase('idle'); drawStats(); return; }
         timeEl.textContent = '0.00';
+        $('#cfop-report').replaceChildren();
+        $('#tmlast').replaceChildren();
         setPhase('scwait');
       };
       $('#tmscsync').onclick = e => { e.currentTarget.blur(); SC.resetState(); };
@@ -437,8 +438,29 @@
         <div class="tm-sum"><span>Số lượt: <b>${n}</b>${n - validCnt ? ` (${n - validCnt} DNF)` : ''}</span><span>Trung bình: <b>${fmt(validCnt ? validSum / validCnt : null)}</b></span></div>`;
       drawHist(items, vals);
     }
+    function report(s){
+      const box=$('#cfop-report');
+      box.replaceChildren();
+      if(!s)return;
+      if(!Array.isArray(s.splits)||s.splits.length!==4){
+        if(s.m)box.textContent='Không đủ dữ liệu xoay và thời gian để chia chặng CFOP.';
+        return;
+      }
+      const names=['Cross','F2L','OLL','PLL'];
+      let cumulative=0;
+      const times=s.splits.map(({ms})=>{
+        const previous=Math.floor(cumulative/10);
+        cumulative+=Number(ms);
+        return ((Math.floor(cumulative/10)-previous)/100).toFixed(2);
+      });
+      box.innerHTML=`<div class="split-title"><b>Phân tích CFOP</b><span>${(Math.floor(s.t/10)/100).toFixed(2)} s · ${Number(s.turnCount)} nước</span></div>
+        <div class="split-bar">${s.splits.map(({ms})=>`<i style="flex:${Number(ms)}"></i>`).join('')}</div>
+        <div class="split-grid">${s.splits.map(({count,ms},i)=>`<div><b>${names[i]}</b><strong>${times[i]} s</strong><small>${Number(count)} nước</small></div>`).join('')}</div>
+        <small>Cross trắng · Nước kép tính một nước · Thời gian chưa cộng phạt</small>`;
+    }
     function drawHist(items, vals) {
       if (!items) { items = listWithIdx(); vals = items.map(x => val(x.s)); }
+      if(phase==='idle')report(sel||items.at(-1)?.s);
       const n = items.length, show = full ? Math.min(n, histLimit) : Math.min(n, 5);
       if (!n) { $('#tmhist').innerHTML = '<p class="tm-empty">Chưa có lượt giải nào cho khối ' + db.pz.replace('x', '×') + '. Kết quả sẽ được lưu kèm ngày giờ trên thiết bị này.</p>'; return; }
       const rows = [];
@@ -462,8 +484,8 @@
       };
     }
     function exportCSV() {
-      const L = list(), lines = ['STT,Thời gian (giây),Phạt,Kết quả,Ngày giờ,Xáo trộn'];
-      L.forEach((s, i) => lines.push([i + 1, (s.t / 1000).toFixed(2), s.p === -1 ? 'DNF' : s.p ? '+2' : '', fmtSolve(s), fmtDate(s.d), '"' + s.s + '"'].join(',')));
+      const L = list(), lines = ['STT,Thời gian (giây),Phạt,Kết quả,Ngày giờ,Xáo trộn,Cross (s),Cross (nước),F2L (s),F2L (nước),OLL (s),OLL (nước),PLL (s),PLL (nước)'];
+      L.forEach((s, i) => lines.push([i + 1, (s.t / 1000).toFixed(2), s.p === -1 ? 'DNF' : s.p ? '+2' : '', fmtSolve(s), fmtDate(s.d), '"' + s.s + '"',...(s.splits?s.splits.flatMap(x=>[(x.ms/1000).toFixed(3),x.count]):Array(8).fill(''))].join(',')));
       const a = document.createElement('a');
       const url = URL.createObjectURL(new Blob(['\ufeff' + lines.join('\n')], { type: 'text/csv;charset=utf-8' }));
       a.href = url; a.download = 'rubik-thanh-tich-' + db.pz + '.csv'; document.body.appendChild(a); a.click(); a.remove();

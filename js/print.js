@@ -35,7 +35,6 @@
     cfop: { label: 'CFOP 3×3', fn: () => ({ sets: ['f2l', 'oll', 'pll'], filter: 'all' }) },
     twolook: { label: '2-look (người mới)', fn: () => ({ sets: ['f2l', 'oll', 'pll'], filter: 'star' }) },
     mine: { label: 'Công thức đã ghim', fn: all => ({ sets: all.map(x => x.k), filter: 'pinned' }) },
-    big: { label: '4×4 & 5×5', fn: all => ({ sets: all.filter(x => x.pz.id !== '3x3').map(x => x.k), filter: 'all' }) }
   };
   const FILTERS = [['all', 'Tất cả trường hợp'], ['todo', 'Chỉ phần chưa thuộc'], ['learned', 'Chỉ phần đã thuộc'], ['pinned', 'Chỉ công thức đã ghim'], ['star', 'OLL/PLL: chỉ 2-look']];
   const NAME_MODES = [['std', 'Tên chuẩn', 'OLL 27'], ['nick', 'Tên chuẩn + biệt danh', 'OLL 27 · Sune'], ['mine', 'Tên riêng của tôi (nếu đã đặt khi ghim)', 'Sune tay phải'], ['tpl', 'Tự đặt mẫu tên', '']];
@@ -287,7 +286,7 @@
     if (exportMode) S = Object.assign({}, DEF, { names: {}, heads: {} });
     if (q.get('preset') && PRESETS[q.get('preset')]) Object.assign(S, PRESETS[q.get('preset')].fn(all));
     if (q.get('sets')) S.sets = q.get('sets').split(',').filter(k => all.some(x => x.k === k));
-    if (exportMode && (q.get('preset') || 'all') === 'all' && !q.get('sets')) S.title = 'Toàn bộ công thức Rubik — 3×3 · 4×4 · 5×5';
+    if (exportMode && (q.get('preset') || 'all') === 'all' && !q.get('sets')) S.title = 'Toàn bộ công thức Rubik — 3×3';
     if (q.get('orient')) S.orient = q.get('orient') === 'doc' ? 'port' : 'land';
     if (q.get('layout')) S.layout = { thoang: 'roomy', gon: 'compact' }[q.get('layout')] || 'page';
     const desktop = !!(root.rubikDesktop && root.rubikDesktop.savePDF);
@@ -304,7 +303,7 @@
           <fieldset><legend>Nội dung</legend>${byPz.map(({ pz, list }) => `<div class="pr-pz"><b>${pz.icon} ${pz.name}</b>${list.map(sc => `<label><input type="checkbox" data-set="${esc(sc.k)}" ${S.sets.includes(sc.k) ? 'checked' : ''}> ${sc.ic} ${esc(sc.label)} <small data-cnt="${esc(sc.k)}"></small></label>`).join('')}</div>`).join('')}
             <label class="pr-sel">Lọc <select id="prfilter">${FILTERS.map(([v, t]) => `<option value="${v}" ${S.filter === v ? 'selected' : ''}>${t}</option>`).join('')}</select></label>
             <label><input type="checkbox" data-opt="special" ${S.special ? 'checked' : ''}> Kèm trường hợp đặc biệt (parity, lắp sai…)</label>
-            <label><input type="checkbox" data-opt="onlyDiff" ${S.onlyDiff ? 'checked' : ''}> 4×4 / 5×5: F2L, OLL, PLL chỉ in công thức khác 3×3</label></fieldset>
+          </fieldset>
           <fieldset><legend>Tên in ra</legend>
             <label class="pr-sel">Tiêu đề <input id="prtitle" maxlength="80" value="${esc(S.title)}"></label>
             <label class="pr-sel">Của <input id="prowner" maxlength="60" placeholder="tên bạn (không bắt buộc)" value="${esc(S.owner)}"></label>
@@ -316,7 +315,7 @@
             <div class="pr-orient"><span>Khổ giấy</span><label><input type="radio" name="prorient" value="land" ${S.orient === 'land' ? 'checked' : ''}> ▭ Ngang</label><label><input type="radio" name="prorient" value="port" ${S.orient !== 'land' ? 'checked' : ''}> ▯ Dọc</label></div>
             <div class="pr-lay"><span>Kiểu trình bày</span>${[['page', 'Theo trang', 'mỗi bộ trang riêng, căn giữa; F2L/OLL/PLL mỗi bộ 2 trang'], ['compact', 'Gọn', 'in nối tiếp, ít giấy nhất'], ['roomy', 'Thoáng', 'thẻ to, hình phía trên']].map(([v, t, d]) => `<label><input type="radio" name="prlayout" value="${v}" ${S.layout === v ? 'checked' : ''}> <b>${t}</b> <small>— ${d}</small></label>`).join('')}</div>
             <label class="pr-sel">Cỡ thẻ <select id="prsize"><option value="s" ${S.size === 's' ? 'selected' : ''}>Nhỏ (nhiều thẻ/trang)</option><option value="m" ${S.size === 'm' ? 'selected' : ''}>Vừa</option><option value="l" ${S.size === 'l' ? 'selected' : ''}>Lớn (dễ đọc)</option></select></label>
-            ${[['desc', 'Mô tả nhận dạng (nhóm + tình huống 4×4/5×5)'], ['intro', 'Lời giới thiệu mỗi bộ'], ['alts', 'Các cách giải khác (tối đa 2)'], ['notes', 'Ghi chú của tôi (khi ghim)'], ['legend', 'Bảng ký hiệu ở trang đầu'], ['pageEach', 'Mỗi bộ lớn bắt đầu trang mới (dễ tách, nhưng có trang lửng)'], ['ink', 'Tiết kiệm mực (thân khối màu xám)']].map(([k, t]) => `<label><input type="checkbox" data-opt="${k}" ${S[k] ? 'checked' : ''}> ${t}</label>`).join('')}</fieldset>
+            ${[['desc', 'Mô tả nhận dạng'], ['intro', 'Lời giới thiệu mỗi bộ'], ['alts', 'Các cách giải khác (tối đa 2)'], ['notes', 'Ghi chú của tôi (khi ghim)'], ['legend', 'Bảng ký hiệu ở trang đầu'], ['pageEach', 'Mỗi bộ lớn bắt đầu trang mới (dễ tách, nhưng có trang lửng)'], ['ink', 'Tiết kiệm mực (thân khối màu xám)']].map(([k, t]) => `<label><input type="checkbox" data-opt="${k}" ${S[k] ? 'checked' : ''}> ${t}</label>`).join('')}</fieldset>
           <p class="pr-hint">🎨 <b>In màu:</b> trong hộp thoại in, chọn <b>Màu</b> (không chọn Đen trắng) và bật <b>Đồ hoạ nền / Background graphics</b>. ${desktop ? 'Nút "Lưu PDF" lưu thẳng ra file đã giữ màu.' : 'Muốn ra file PDF: bấm In rồi chọn máy in "Lưu dưới dạng PDF". Nếu hộp thoại in không tự đổi hướng giấy (vd Safari trên iPhone), chọn tay <b>Hướng: Ngang / Dọc</b> cho khớp.'}</p>
         </aside>
         <div class="pr-preview" id="prdoc"></div>
